@@ -1,5 +1,5 @@
 {
-  "cash": 502.73,
+  "cash": 551.5,
   "trades": [
     {
       "date": "2026-11-16",
@@ -108,6 +108,60 @@
       "fees": 56.17,
       "stop": 374.1,
       "reason": "pullback to SMA20 384.42 rejected by piercing_line, close 396.00 back above it, trend SMA50 intact"
+    },
+    {
+      "date": "2026-11-30",
+      "symbol": "PAYTM",
+      "strategy": "new_high_momentum",
+      "side": "SELL",
+      "qty": 57,
+      "price": 1748.25,
+      "fees": 142.2,
+      "avg_cost": 1951.95,
+      "pnl": -11908.68,
+      "adds": 0,
+      "reason": "close 1741.90 <= chandelier trail 1813.47 (highest close since entry - 3.5x ATR14)",
+      "entry_date": "2026-11-16",
+      "holding_days": 14
+    },
+    {
+      "date": "2026-11-30",
+      "symbol": "INDUSTOWER",
+      "strategy": "pullback_ma",
+      "side": "SELL",
+      "qty": 69,
+      "price": 379.67,
+      "fees": 66.09,
+      "avg_cost": 397.9,
+      "pnl": -1380.13,
+      "adds": 0,
+      "reason": "close 377.65 <= SMA50 381.84 (market structure change)",
+      "entry_date": "2026-11-16",
+      "holding_days": 14
+    },
+    {
+      "date": "2026-11-30",
+      "symbol": "BEML",
+      "strategy": "breakout_trend",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 37,
+      "price": 2325.32,
+      "fees": 125.66,
+      "stop": 2112.0,
+      "reason": "close 2346.10 broke daily resistance zone 2205.00-2236.00 (strength 2), above trend SMA50 2011.30"
+    },
+    {
+      "date": "2026-11-30",
+      "symbol": "GICRE",
+      "strategy": "pullback_ma",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 117,
+      "price": 336.39,
+      "fees": 70.29,
+      "stop": 325.28,
+      "reason": "pullback to SMA20 333.74 rejected by bullish_engulfing, close 335.65 back above it, trend SMA50 intact"
     }
   ],
   "positions": {
@@ -187,25 +241,6 @@
         "initial_stop": 135.33033380323735
       }
     },
-    "PAYTM": {
-      "symbol": "PAYTM",
-      "strategy": "new_high_momentum",
-      "lots": [
-        {
-          "qty": 57,
-          "price": 1951.95,
-          "date": "2026-11-16"
-        }
-      ],
-      "stop": 1813.471366842504,
-      "last_price": 1741.9,
-      "fees_paid": 155.58,
-      "adds": 0,
-      "opened": "2026-11-16",
-      "meta": {
-        "initial_stop": 1813.471366842504
-      }
-    },
     "INDGN": {
       "symbol": "INDGN",
       "strategy": "new_high_momentum",
@@ -263,23 +298,42 @@
         "initial_stop": 342.115
       }
     },
-    "INDUSTOWER": {
-      "symbol": "INDUSTOWER",
+    "BEML": {
+      "symbol": "BEML",
+      "strategy": "breakout_trend",
+      "lots": [
+        {
+          "qty": 37,
+          "price": 2325.32,
+          "date": "2026-11-30"
+        }
+      ],
+      "stop": 2111.995567315654,
+      "last_price": 2325.32,
+      "fees_paid": 125.66,
+      "adds": 0,
+      "opened": "2026-11-30",
+      "meta": {
+        "initial_stop": 2111.995567315654
+      }
+    },
+    "GICRE": {
+      "symbol": "GICRE",
       "strategy": "pullback_ma",
       "lots": [
         {
-          "qty": 69,
-          "price": 397.9,
-          "date": "2026-11-16"
+          "qty": 117,
+          "price": 336.39,
+          "date": "2026-11-30"
         }
       ],
-      "stop": 381.84,
-      "last_price": 377.65,
-      "fees_paid": 56.17,
+      "stop": 325.27729410397916,
+      "last_price": 336.39,
+      "fees_paid": 70.29,
       "adds": 0,
-      "opened": "2026-11-16",
+      "opened": "2026-11-30",
       "meta": {
-        "initial_stop": 374.09632161761976
+        "initial_stop": 325.27729410397916
       }
     }
   }

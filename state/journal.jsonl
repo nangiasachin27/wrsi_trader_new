@@ -334,3 +334,15 @@
 {"date": "2026-11-27", "symbol": "JINDALSTEL", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #35 of 35 (score 0.05, wRSI 0.0); 13 slot(s) went to: BEML[breakout_trend](score 0.952, wRSI 0.0), GICRE[pullback_ma](score 0.95, wRSI 0.0), ACE[new_high_momentum](score 0.934, wRSI 0.0), J&KBANK[new_high_momentum](score 0.868, wRSI 0.0), ACMESOLAR[breakout_trend](score 0.828, wRSI 0.0), BANKBARODA[sr_reversal](score 0.7965, wRSI 0.0), AEGISVOPAK[sr_reversal](score 0.7925, wRSI 0.0), BSE[weekly_rsi_sma20](score 0.7735, wRSI 61.8), EIHOTEL[sr_reversal](score 0.7105, wRSI 0.0), CDSL[breakout_trend](score 0.71, wRSI 0.0), KPRMILL[weekly_rsi_sma20](score 0.692, wRSI 61.2), KIMS[sr_reversal](score 0.679, wRSI 0.0), TORNTPHARM[new_high_momentum](score 0.618, wRSI 0.0)"}
 {"date": "2026-11-27", "event": "DATA_HEALTH", "symbols": 500, "fresh": 499, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-11-27", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 56.9% above SMA50 (smoothed 57.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-11-29", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 57.9% above SMA50 (smoothed 57.1%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-11-30", "symbol": "ACE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "J&KBANK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "ACMESOLAR", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "BANKBARODA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "AEGISVOPAK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "BSE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "EIHOTEL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "CDSL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "KPRMILL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "KIMS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-11-30", "symbol": "TORNTPHARM", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
