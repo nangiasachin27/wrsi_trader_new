@@ -399,3 +399,15 @@
 {"date": "2026-12-03", "symbol": "LGEINDIA", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #56 of 56 (score 0.15, wRSI 0.0); 11 slot(s) went to: SUNPHARMA[pullback_ma](score 1, wRSI 0.0), ACUTAAS[new_high_momentum](score 0.979367, wRSI 0.0), FORCEMOT[new_high_momentum](score 0.975241, wRSI 0.0), DRREDDY[breakout_trend](score 0.950481, wRSI 0.0), CANFINHOME[pullback_ma](score 0.95, wRSI 0.0), CDSL[pullback_ma](score 0.95, wRSI 0.0), ICICIGI[pullback_ma](score 0.95, wRSI 0.0), KFINTECH[pullback_ma](score 0.95, wRSI 0.0), CYIENT[new_high_momentum](score 0.940853, wRSI 0.0), ZENSARTECH[breakout_trend](score 0.936726, wRSI 0.0), BLUESTARCO[breakout_trend](score 0.933975, wRSI 0.0)"}
 {"date": "2026-12-03", "event": "DATA_HEALTH", "symbols": 500, "fresh": 499, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-03", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 58.1% above SMA50 (smoothed 59.4%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-03", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 58.1% above SMA50 (smoothed 59.4%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-04", "symbol": "SUNPHARMA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "ACUTAAS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "FORCEMOT", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "DRREDDY", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "CANFINHOME", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "CDSL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "ICICIGI", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "KFINTECH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "CYIENT", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "ZENSARTECH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-04", "symbol": "BLUESTARCO", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
