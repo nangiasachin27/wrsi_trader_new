@@ -87,6 +87,9 @@ class TrendStrengthFilter(Filter):
         self._adx_pct_by_symbol: dict[str, float] = {}
         self._sma_pct_by_symbol: dict[str, float] = {}
         self._universe: list[str] | None = None
+        # set by the engine with the point-in-time universe on: asof -> that day's members, so
+        # percentiles are taken against the stocks actually in the index that day
+        self.universe_fn = None
 
     def describe(self) -> str:
         c = self.cfg
@@ -121,7 +124,8 @@ class TrendStrengthFilter(Filter):
         adx_raw: dict[str, float] = {}
         sma_raw: dict[str, float] = {}
 
-        for symbol in self._load_universe():
+        universe = self.universe_fn(asof) if self.universe_fn else self._load_universe()
+        for symbol in universe:
             try:
                 daily = provider.get_daily(symbol, asof)
             except Exception:  # noqa: BLE001 - one bad symbol shouldn't break the rest
@@ -150,7 +154,7 @@ class TrendStrengthFilter(Filter):
         self._adx_pct_by_symbol = _percentile_map(adx_raw)
         self._sma_pct_by_symbol = _percentile_map(sma_raw)
         log.info("FILTER trend_strength prepared ADX pct for %d, SMA-dist pct for %d of %d universe symbols",
-                  len(adx_raw), len(sma_raw), len(self._load_universe()))
+                  len(adx_raw), len(sma_raw), len(universe))
 
     def evaluate(self, signal: Signal, ctx: SymbolContext) -> FilterResult:
         if not self.enabled:

@@ -17,9 +17,9 @@
   "execution": {"slippage_bps": 10, "stale_order_policy": "drop", "stop_orders": "close"},
   "logging": {"level": "INFO"},
   "universe_history": {
-    "_note": "Point-in-time Nifty 500 membership for backtests (removes survivorship bias): when enabled, every strategy scans scan_list (all stocks ever in the index) but enters a stock only on days it was a member; exits are never restricted; the breadth signal counts members only. Build the file with scripts/build_universe_history.py, then fetch bars with scripts/fetch_history.py --list nifty500_pit. Keep it OFF for live eod/open (today's list is already current).",
+    "_note": "Point-in-time Nifty 500 membership for backtests (removes survivorship bias): when enabled, every strategy scans scan_list (all stocks ever in the index) but enters a stock only on days it was a member; exits are never restricted; the breadth signal counts members only. Build the file with scripts/build_universe_history.py, then fetch bars with scripts/fetch_history.py --list nifty500_pit. Keep it OFF for live eod/open (today's list is already current). gap_fill: 'none' = each archived list holds until the next (late joiners: lower bound); 'early' = changes between two lists take effect at the first Apr 1 / Oct 1 rebalance after the earlier list (upper bound) - run both where the archive has long gaps.",
     "enabled": false,
     "path": "config/universe_history.json",
-    "scan_list": "nifty500_pit"
+    "scan_list": "nifty500_pit", "gap_fill": "none"
   }
 }

@@ -13,7 +13,8 @@ What it writes
   config/universe.json          + an instrument ("NSE_EQ|<ISIN>") for every historical member not
                                 already present, + list "nifty500_pit" = every stock ever a member
                                 (the "default" list is not touched)
-  config/sector_map.json        + industry for historical members not already mapped
+  config/sector_map.json        + industry for former members under "historical_symbol_to_industry"
+                                (symbol_to_industry - the ranking universe - is not touched)
 
 Then fetch their bars and enable the point-in-time universe for backtests:
     python scripts/fetch_history.py --list nifty500_pit
@@ -39,6 +40,8 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "config"
+sys.path.insert(0, str(ROOT))
+from trader.core.universe_history import _same_company  # noqa: E402
 SOURCES = [   # NSE has served the same file from several hosts over the years
     "archives.nseindia.com/content/indices/ind_nifty500list.csv",
     "nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
@@ -49,6 +52,8 @@ SOURCES = [   # NSE has served the same file from several hosts over the years
 CDX = "https://web.archive.org/cdx/search/cdx"
 RAW = "https://web.archive.org/web/{ts}id_/http://{url}"
 UPSTOX_INSTRUMENTS_URL = "https://assets.upstox.com/market-quote/instruments/exchange/NSE.csv.gz"
+from trader.core.universe_history import _same_company  # noqa: E402
+
 UA = {"User-Agent": "wrsi_trader universe-history builder (research; contact via GitHub)"}
 
 
@@ -167,16 +172,27 @@ def main() -> int:
         sym = by_isin.get(isin)
         if sym is None:                                   # historical member we don't have yet
             sym = names[isin]["symbol"]
-            if sym in inst:                               # symbol reused by another company
-                sym = f"{sym}_{isin[-4:]}"
+            if sym in inst:
+                other = inst[sym].split("|", 1)[-1]
+                if _same_company(names[isin].get("company", ""), names.get(other, {}).get("company", "")) \
+                        or other not in names:
+                    # same company, new ISIN (face-value split etc.): NSE kept the symbol and the
+                    # old ISIN has no bars - membership maps to today's symbol (UniverseHistory
+                    # resolves the alias from the "names" table), no separate instrument
+                    pit.append(sym)
+                    continue
+                sym = f"{sym}_{isin[-4:]}"               # symbol really reused by another company
             inst[sym] = upstox.get(isin, f"NSE_EQ|{isin}")
             by_isin[isin] = sym
             added.append(sym)
         if isin not in upstox:
             not_in_master.append(f"{sym} ({names[isin]['company']})")
         ind = names[isin].get("industry")
-        if ind and sym not in sectors["symbol_to_industry"]:
-            sectors["symbol_to_industry"][sym] = ind
+        hist = sectors.setdefault("historical_symbol_to_industry", {})
+        if ind and sym not in sectors["symbol_to_industry"] and sym not in hist:
+            # a SEPARATE key: symbol_to_industry is rs_rank/trend_strength's percentile universe
+            # and must stay = today's list, or normal (non point-in-time) runs change
+            hist[sym] = ind
         pit.append(sym)
     uni["lists"]["nifty500_pit"] = sorted(pit)
 

@@ -1,6 +1,8 @@
 """
 Runs ONE strategy's backtest over many on/off filter combinations, over the SAME loaded
-universe data, ranking results by CAGR (ties broken by smaller drawdown). Two modes:
+universe data, ranking results by CAGR (ties broken by smaller drawdown) - or by MAR with
+--rank mar. --pit uses the point-in-time Nifty 500 (no survivorship bias); --oos START:END
+re-checks the winners on a later window they never saw (walk-forward). Two modes:
 
   --mode full (default - UNCHANGED from the original version of this script, byte-for-byte
     the same behavior, CLI flags, CSV schema, resume/parallel mechanics and output): tries
@@ -66,6 +68,7 @@ import copy
 import csv
 import itertools
 import json
+import re
 import shutil
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -81,9 +84,10 @@ from trader.data.historical import load_csv_dir
 _DATA = None   # set once per WORKER PROCESS by _init_worker (loaded fresh in each worker, a few
                # seconds), then reused for every combo that worker runs - never reloaded per combo.
 
-_RESULT_FIELDS = ["cagr_pct", "max_dd_pct", "closed_trades", "win_rate_pct", "profit_factor",
+_RESULT_FIELDS = ["cagr_pct", "max_dd_pct", "mar", "closed_trades", "win_rate_pct", "profit_factor",
                   "avg_holding_days", "total_fees",
                   "final_equity", "net_pnl", "net_pnl_pct", "realized_pnl", "unrealized_pnl"]
+_RANK = {"by": "cagr", "min_trades": 0}   # set from --rank / --min-trades in main()
 _RANK_KEYS = ["cagr_pct", "max_dd_pct"]  # higher is better for both (max_dd_pct is a negative
                                          # number, e.g. -19.79, so "higher" = less negative = a
                                          # smaller drawdown) - same convention used everywhere
@@ -96,12 +100,43 @@ def _init_worker(data_dir: str) -> None:
     _DATA = load_csv_dir(Path(data_dir))
 
 
+def _short(label: str) -> str:
+    """Work-folder name for a combo: its ON/OFF pattern as bits, in filter order (e.g.
+    "c0000000100"). The full label is ~170 characters; inside state\\tune_... it pushed paths past
+    Windows' 260-character limit (FileNotFoundError on pending_orders.json.tmp)."""
+    return "c" + "".join("1" if x == "ON" else "0" for x in re.findall(r"(ON|OFF)(?=_|$)", label))
+
+
 def _combo_label(filter_names: list[str], combo: tuple[bool, ...]) -> str:
     return "_".join(f"{name}{'ON' if v else 'OFF'}" for name, v in zip(filter_names, combo))
 
 
+def _mar(stats: dict) -> float:
+    dd = abs(float(stats["max_dd_pct"]))
+    return round(float(stats["cagr_pct"]) / dd, 4) if dd > 0 else 0.0
+
+
 def _rank_tuple(stats: dict) -> tuple[float, float]:
-    return (stats["cagr_pct"], stats["max_dd_pct"])
+    """Higher is better. --rank cagr (original): (CAGR, maxDD). --rank mar: (MAR, CAGR), with
+    combos below --min-trades pushed to the bottom (a 6-trade MAR is noise, not an edge)."""
+    if _RANK["by"] == "mar":
+        m = _mar(stats)
+        if int(stats.get("closed_trades", 0)) < _RANK["min_trades"]:
+            m -= 1000.0
+        return (m, float(stats["cagr_pct"]))
+    return (float(stats["cagr_pct"]), float(stats["max_dd_pct"]))
+
+
+def _fmt(score) -> str:
+    if _RANK["by"] == "mar":
+        m = score[0] + 1000.0 if score[0] < -500 else score[0]
+        return f"MAR {m:.2f}{' (<min trades)' if score[0] < -500 else ''} / CAGR {score[1]:+.1f}%"
+    return f"CAGR {score[0]:+.1f}% / maxDD {score[1]:.1f}%"
+
+
+def _sorted(results: pd.DataFrame) -> pd.DataFrame:
+    keys = results.apply(lambda r: _rank_tuple(r), axis=1)
+    return results.assign(_k=keys).sort_values("_k", ascending=False).drop(columns="_k").reset_index(drop=True)
 
 
 def _run_one(task: tuple) -> dict:
@@ -136,8 +171,9 @@ def _run_one(task: tuple) -> dict:
         return {"label": label, "combo": combo, "ok": False, "error": f"{type(e).__name__}: {e}"}
     if eq.empty or len(eq) < 2:
         return {"label": label, "combo": combo, "ok": False, "error": "no equity curve (0 bars?)"}
-    return {"label": label, "combo": combo, "ok": True,
-            "stats": summarize(eq, trades, settings.risk["capital"]["base_capital"])}
+    stats = summarize(eq, trades, settings.risk["capital"]["base_capital"])
+    stats["mar"] = _mar(stats)
+    return {"label": label, "combo": combo, "ok": True, "stats": {k: stats.get(k) for k in _RESULT_FIELDS}}
 
 
 def _fieldnames(filter_names: list[str]) -> list[str]:
@@ -210,7 +246,7 @@ def run_full(a, base, filter_names: list[str], start, end, data_dir: Path, state
         label = _combo_label(filter_names, combo)
         if label in done:
             continue
-        tasks.append((label, a.strategy, filter_names, combo, base, start, end, str(state_root / label)))
+        tasks.append((label, a.strategy, filter_names, combo, base, start, end, str(state_root / _short(label))))
 
     print(f"Tuning '{a.strategy}' over {a.start}..{a.end}: {n_combos} combination(s) of "
          f"{', '.join(filter_names)} ({len(done)} already done, {len(tasks)} left to run), "
@@ -255,9 +291,9 @@ def run_full(a, base, filter_names: list[str], start, end, data_dir: Path, state
     if not csv_path.exists():
         sys.exit("\nNo combination produced a usable equity curve - nothing to rank.")
 
-    results = pd.read_csv(csv_path).sort_values(_RANK_KEYS, ascending=[False, False]).reset_index(drop=True)
+    results = _sorted(pd.read_csv(csv_path))
     print(f"\n{'=' * 100}\nRANKED RESULTS ({len(results)} combination(s), best first) - saved to {csv_path}\n{'=' * 100}")
-    display_cols = ["combo", "cagr_pct", "max_dd_pct", "closed_trades", "win_rate_pct", "profit_factor", "total_fees"]
+    display_cols = ["combo", "cagr_pct", "max_dd_pct", "mar", "closed_trades", "win_rate_pct", "profit_factor", "total_fees"]
     print(results[display_cols].to_string(index=False))
 
     best = results.iloc[0]
@@ -269,7 +305,7 @@ def run_full(a, base, filter_names: list[str], start, end, data_dir: Path, state
              f"--resume to fill in the rest.)")
 
     if not a.no_plot:
-        _plot_top(results, a, state_root, title=f"{a.strategy}: top {{n}} filter combo(s) by CAGR, {a.start} -> {a.end}",
+        _plot_top(results, a, state_root, title=f"{a.strategy}: top {{n}} filter combo(s) by {_RANK['by'].upper()}, {a.start} -> {a.end}",
                   default_out=f"test/tune_{a.strategy}.png")
 
 
@@ -322,9 +358,8 @@ def run_smart(a, base, filter_names: list[str], start, end, data_dir: Path, stat
         combo = _combo_of(locked_map)
         label = _combo_label(filter_names, combo)
         if label in done:
-            r = done[label]
-            return (r["cagr_pct"], r["max_dd_pct"])
-        task = (label, a.strategy, filter_names, combo, base, start, end, str(state_root / label))
+            return _rank_tuple(done[label])
+        task = (label, a.strategy, filter_names, combo, base, start, end, str(state_root / _short(label)))
         _init_worker(str(data_dir))
         result = _run_one(task)
         if not result["ok"]:
@@ -368,14 +403,13 @@ def run_smart(a, base, filter_names: list[str], start, end, data_dir: Path, stat
             label = _combo_label(filter_names, combo)
             trial_label_by_cand[cand] = label
             if label in done:
-                r = done[label]
-                preloaded_scores[cand] = (r["cagr_pct"], r["max_dd_pct"])
+                preloaded_scores[cand] = _rank_tuple(done[label])
             else:
                 trial_tasks.append((cand, label, combo))
 
         round_scores: dict[str, tuple[float, float]] = dict(preloaded_scores)
         for cand, score in preloaded_scores.items():
-            print(f"  {trial_label_by_cand[cand]} ... (already done) CAGR {score[0]:+.1f}%  maxDD {score[1]:.1f}%")
+            print(f"  {trial_label_by_cand[cand]} ... (already done) {_fmt(score)}")
 
         if trial_tasks:
             executor = ProcessPoolExecutor(max_workers=max(1, a.parallel),
@@ -383,7 +417,7 @@ def run_smart(a, base, filter_names: list[str], start, end, data_dir: Path, stat
             try:
                 futures = {}
                 for cand, label, combo in trial_tasks:
-                    task = (label, a.strategy, filter_names, combo, base, start, end, str(state_root / label))
+                    task = (label, a.strategy, filter_names, combo, base, start, end, str(state_root / _short(label)))
                     futures[executor.submit(_run_one, task)] = cand
                 for fut in as_completed(futures):
                     cand = futures[fut]
@@ -417,33 +451,99 @@ def run_smart(a, base, filter_names: list[str], start, end, data_dir: Path, stat
         best_cand = max(round_scores, key=lambda c: round_scores[c])
         cand_score = round_scores[best_cand]
 
-        if cand_score > best_score:
+        if cand_score[0] > best_score[0] + a.min_improve or (a.min_improve == 0 and cand_score > best_score):
             locked[best_cand] = True
             decided.append(best_cand)
             best_score = cand_score
             remaining.remove(best_cand)
             _save_state()
-            print(f"  -> {best_cand} ON improves to CAGR {cand_score[0]:+.1f}% / maxDD {cand_score[1]:.1f}% "
-                 f"- locking it in.")
+            print(f"  -> {best_cand} ON improves to {_fmt(cand_score)} - locking it in.")
         else:
-            print(f"  -> best candidate this round ({best_cand}, CAGR {cand_score[0]:+.1f}% / "
-                 f"maxDD {cand_score[1]:.1f}%) does not improve on the current best "
-                 f"(CAGR {best_score[0]:+.1f}% / maxDD {best_score[1]:.1f}%) - stopping search.")
+            print(f"  -> best candidate this round ({best_cand}, {_fmt(cand_score)}) does not improve on "
+                 f"the current best ({_fmt(best_score)}) by more than --min-improve {a.min_improve:g} "
+                 f"- stopping search.")
             break
 
     print(f"\n{'=' * 100}\nSMART SEARCH RESULT for '{a.strategy}' - saved to {csv_path}\n{'=' * 100}")
     final_combo = _combo_of(locked)
     final_label = _combo_label(filter_names, final_combo)
     print(f"Adopted path: {decided or '(none - baseline was already best)'}")
-    print(f"BEST: {final_label}  ->  CAGR {best_score[0]:+.1f}%, max drawdown {best_score[1]:.1f}%")
+    print(f"BEST: {final_label}  ->  {_fmt(best_score)}")
     print(f"({len(done)} backtest(s) run in total this search, vs {2 ** len(filter_names)} for the "
          f"equivalent --mode full grid)")
 
     if not a.no_plot:
-        results = pd.read_csv(csv_path).sort_values(_RANK_KEYS, ascending=[False, False]).reset_index(drop=True)
+        results = _sorted(pd.read_csv(csv_path))
         _plot_top(results, a, state_root,
                   title=f"{a.strategy}: smart-search top {{n}} combo(s) tried, {a.start} -> {a.end}",
                   default_out=f"test/tune_{a.strategy}_smart.png")
+
+
+# ============================================================================================
+# --oos: walk-forward check. The in-sample search above picks combos on --start..--end; this
+# re-runs the best few (plus all-OFF and the combo as currently configured) on a LATER window
+# they never saw. A combo that only wins in-sample is a fit to noise.
+# ============================================================================================
+
+def run_oos(a, base, filter_names: list[str], data_dir: Path, state_root: Path, csv_path: Path) -> None:
+    o_start, o_end = (pd.Timestamp(x).date() for x in a.oos.split(":"))
+    ins = _sorted(pd.read_csv(csv_path))
+    picks: dict[str, tuple[str, tuple[bool, ...]]] = {}
+
+    def _add(tag: str, combo: tuple[bool, ...]) -> None:
+        label = _combo_label(filter_names, combo)
+        picks[label] = (f"{picks[label][0]} = {tag}", combo) if label in picks else (tag, combo)
+
+    for i, row in ins.head(a.oos_top).iterrows():
+        _add(f"IS #{i + 1}", tuple(bool(row[f"filter.{n}"]) for n in filter_names))
+    _add("all OFF", tuple(False for _ in filter_names))
+    excl = set(base.strategies[a.strategy].get("exclude_filters", []))
+    _add("as configured", tuple(bool(base.filters[n].get("enabled")) and n not in excl for n in filter_names))
+
+    is_rows = {r["combo"]: r.to_dict() for _, r in ins.iterrows()}
+    tasks = []
+    for label, (tag, combo) in picks.items():
+        tasks.append(("oos", label, combo, o_start, o_end, state_root / "oos" / _short(label)))
+        if label not in is_rows:              # e.g. "as configured" never visited by smart search
+            tasks.append(("is", label, combo, pd.Timestamp(a.start).date(), pd.Timestamp(a.end).date(),
+                          state_root / "is_extra" / _short(label)))
+    print(f"\nOUT-OF-SAMPLE check on {a.oos}: {len(picks)} combo(s), {len(tasks)} backtest(s)")
+    res: dict[tuple[str, str], dict] = {}
+    ex = ProcessPoolExecutor(max_workers=max(1, a.parallel), initializer=_init_worker, initargs=(str(data_dir),))
+    futs = {ex.submit(_run_one, (label, a.strategy, filter_names, combo, base, st, en, str(wd))): (kind, label)
+            for kind, label, combo, st, en, wd in tasks}
+    for f in as_completed(futs):
+        kind, label = futs[f]
+        r = f.result()
+        if r["ok"]:
+            res[(kind, label)] = r["stats"]
+        else:
+            print(f"  {kind} {label}: {r['error']}")
+    ex.shutdown(wait=True)
+
+    rows = []
+    for label, (tag, combo) in picks.items():
+        i_s = is_rows.get(label) or res.get(("is", label)) or {}
+        o_s = res.get(("oos", label)) or {}
+        on = [n for n, v in zip(filter_names, combo) if v]
+        rows.append({"pick": tag, "filters_on": "+".join(on) or "(none)",
+                     "IS_cagr": i_s.get("cagr_pct"), "IS_dd": i_s.get("max_dd_pct"), "IS_mar": i_s.get("mar"),
+                     "IS_n": i_s.get("closed_trades"), "IS_pf": i_s.get("profit_factor"),
+                     "OOS_cagr": o_s.get("cagr_pct"), "OOS_dd": o_s.get("max_dd_pct"), "OOS_mar": o_s.get("mar"),
+                     "OOS_n": o_s.get("closed_trades"), "OOS_pf": o_s.get("profit_factor"), "combo": label})
+    t = pd.DataFrame(rows)
+    out = state_root / "tune_oos.csv"
+    t.to_csv(out, index=False)
+    pd.set_option("display.width", 220)
+    print(t.drop(columns="combo").to_string(index=False))
+    base_oos = t.loc[t["pick"].str.contains("all OFF"), "OOS_mar"]
+    if len(base_oos) and pd.notna(base_oos.iloc[0]):
+        b = float(base_oos.iloc[0])
+        winners = t[t["pick"].str.contains("IS #") & ~t["pick"].str.contains("all OFF")]
+        held = winners[winners["OOS_mar"].astype(float) > b]
+        print(f"\n{len(held)} of {len(winners)} in-sample winners (other than all-OFF) beat all-OFF "
+              f"out of sample (OOS MAR {b:.2f}). Adopt a combo only if it does - and prefer the simplest "
+              f"one that does. Saved {out}")
 
 
 def _plot_top(results: pd.DataFrame, a, state_root: Path, title: str, default_out: str) -> None:
@@ -454,7 +554,7 @@ def _plot_top(results: pd.DataFrame, a, state_root: Path, title: str, default_ou
     top_labels = results["combo"].head(a.top).tolist()
     curves = {}
     for label in top_labels:
-        eq_path = state_root / label / "daily_equity.csv"
+        eq_path = state_root / _short(label) / "daily_equity.csv"
         if eq_path.exists():
             curves[label] = pd.read_csv(eq_path, parse_dates=["date"], index_col="date")["equity"]
 
@@ -507,9 +607,32 @@ def main() -> None:
                          "completed, and only run what's left")
     ap.add_argument("--fresh", action="store_true",
                     help="wipe any existing results for this exact --strategy/--start/--end/--mode and start over")
+    ap.add_argument("--rank", choices=["cagr", "mar"], default="cagr",
+                    help="ranking metric: 'cagr' (original: CAGR, then smaller drawdown) or 'mar' "
+                         "(CAGR / |maxDD|, then CAGR) - the project's adoption rule")
+    ap.add_argument("--min-trades", type=int, default=0,
+                    help="--rank mar: combos with fewer closed trades rank last (default 0)")
+    ap.add_argument("--min-improve", type=float, default=0.0,
+                    help="--mode smart: lock a filter in only if it improves the primary metric by more "
+                         "than this (e.g. 0.03 MAR) - stops noise-sized gains from adding filters")
+    ap.add_argument("--pit", action="store_true",
+                    help="point-in-time Nifty 500 membership (system.universe_history) for every run")
+    ap.add_argument("--gap-fill", choices=["none", "early"], default=None,
+                    help="with --pit: universe_history.gap_fill (default: system_config value)")
+    ap.add_argument("--oos", help="START:END walk-forward window: re-run the top --oos-top combos, all-OFF "
+                                  "and the as-configured combo there, e.g. 2024-07-01:2026-11-13")
+    ap.add_argument("--oos-top", type=int, default=5, help="how many in-sample winners to check (default 5)")
     a = ap.parse_args()
+    _RANK["by"], _RANK["min_trades"] = a.rank, a.min_trades
 
     base = load_settings()
+    uh = base.system.setdefault("universe_history", {})
+    if a.pit:
+        uh["enabled"] = True
+    if a.gap_fill:
+        uh["gap_fill"] = a.gap_fill
+    pit_tag = (f"_pit{'' if uh.get('gap_fill', 'none') == 'none' else uh['gap_fill']}"
+               if uh.get("enabled") else "")
     if a.strategy not in base.strategies:
         sys.exit(f"Unknown strategy '{a.strategy}'; known: {sorted(base.strategies)}")
 
@@ -520,15 +643,25 @@ def main() -> None:
         sys.exit(f"Unknown filter name(s) {sorted(unknown)}; known: {sorted(base.filters)}")
 
     data_dir = Path(a.data_dir) if a.data_dir else ROOT / base.system["paths"]["cache_dir"]
-    state_root = ROOT / base.system["paths"]["state_dir"] / f"tune_{a.strategy}_{a.start}_{a.end}"
+    # the universe and the ranking metric are part of the run's identity: never resume or mix
+    # results across them (old biased runs keep their original folder name)
+    rank_tag = "" if a.rank == "cagr" else f"_mar{a.min_trades}"
+    state_root = ROOT / base.system["paths"]["state_dir"] / f"tune_{a.strategy}_{a.start}_{a.end}{pit_tag}{rank_tag}"
+    universe_desc = ("POINT-IN-TIME Nifty 500 (gap_fill " + uh.get("gap_fill", "none") + ")"
+                     if uh.get("enabled") else "today's list (survivorship-biased)")
+    print(f"universe: {universe_desc}; rank by {a.rank.upper()}; results in {state_root}")
     state_root.mkdir(parents=True, exist_ok=True)
     start = pd.Timestamp(a.start).date()
     end = pd.Timestamp(a.end).date()
 
     if a.mode == "full":
         run_full(a, base, filter_names, start, end, data_dir, state_root)
+        csv_path = state_root / "tune_results.csv"
     else:
         run_smart(a, base, filter_names, start, end, data_dir, state_root)
+        csv_path = state_root / "tune_results_smart.csv"
+    if a.oos and csv_path.exists():
+        run_oos(a, base, filter_names, data_dir, state_root, csv_path)
 
 
 if __name__ == "__main__":

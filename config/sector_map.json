@@ -501,7 +501,9 @@
     "ZENSARTECH": "Information Technology",
     "ZYDUSLIFE": "Healthcare",
     "ZYDUSWELL": "Fast Moving Consumer Goods",
-    "ECLERX": "Services",
+    "ECLERX": "Services"
+  },
+  "historical_symbol_to_industry": {
     "TATAMTRDVR": "Automobile and Auto Components",
     "HDFC": "Financial Services",
     "KRBL": "Fast Moving Consumer Goods",

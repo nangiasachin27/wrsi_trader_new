@@ -79,6 +79,9 @@ class RelativeStrengthFilter(Filter):
         self._rs_by_symbol: dict[str, float] = {}
         self._percentile_by_symbol: dict[str, float] = {}
         self._universe: list[str] | None = None
+        # set by the engine with the point-in-time universe on: asof -> that day's members, so
+        # percentiles are taken against the stocks actually in the index that day
+        self.universe_fn = None
 
     def describe(self) -> str:
         c = self.cfg
@@ -133,7 +136,7 @@ class RelativeStrengthFilter(Filter):
             log.warning("rs_rank: no benchmark return available as of %s, skipping today (no RS tiebreak)", asof)
             return
 
-        universe = self._load_universe()
+        universe = self.universe_fn(asof) if self.universe_fn else self._load_universe()
         raw: dict[str, float] = {}
         for symbol in universe:
             try:

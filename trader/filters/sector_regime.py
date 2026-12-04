@@ -84,7 +84,11 @@ class SectorRegimeFilter(Filter):
     def _load_sector_map(self) -> dict[str, str]:
         if self._sector_map is None:
             p = ROOT / self.cfg.get("sector_map_path", "config/sector_map.json")
-            self._sector_map = json.loads(p.read_text())["symbol_to_industry"] if p.exists() else {}
+            raw = json.loads(p.read_text()) if p.exists() else {}
+            # former index members (scripts/build_universe_history.py) are kept apart so they do
+            # not join rs_rank/trend_strength's percentile universe; industries still resolve
+            self._sector_map = {**raw.get("historical_symbol_to_industry", {}),
+                                **raw.get("symbol_to_industry", {})}
         return self._sector_map
 
     def prepare(self, asof: date, provider) -> None:

@@ -60,20 +60,26 @@ class Engine:
             from trader.core.config import ROOT
             from trader.core.universe_history import UniverseHistory
             self.pit = UniverseHistory(ROOT / uh.get("path", "config/universe_history.json"),
-                                       settings.universe["instruments"])
-            scan = settings.universe["lists"].get(uh.get("scan_list") or "", None) or self.pit.all_symbols
+                                       settings.universe["instruments"], uh.get("gap_fill", "none"))
+            # only symbols that were ever members can be entered (aliased old ISINs resolve to
+            # today's symbols); scan_list is no longer needed for scanning
+            scan = list(self.pit.all_symbols)
             data = getattr(provider, "data", None)
             if isinstance(data, dict):        # backtest: members without bars cannot be traded
                 nodata = sorted(x for x in scan if x not in data)
                 scan = [x for x in scan if x in data]
                 if nodata:
-                    log.warning("UNIVERSE HISTORY: %d former/current members have no cached bars and are "
-                                "left out (residual survivorship bias): %s%s", len(nodata),
+                    log.warning("UNIVERSE HISTORY: %d of %d ever-members have no cached bars and are "
+                                "left out (residual survivorship bias): %s%s", len(nodata), len(self.pit.all_symbols),
                                 ", ".join(nodata[:15]), " ..." if len(nodata) > 15 else "")
             self._pit_scan = scan
-            log.info("UNIVERSE HISTORY on: %d snapshots %s..%s, %d symbols ever in the index, %d tradable",
-                     len(self.pit.dates), self.pit.dates[0], self.pit.dates[-1], len(self.pit.all_symbols),
-                     len(scan))
+            tradable = set(scan)
+            for f in self.filters.values():           # percentile filters rank vs that day's members
+                if hasattr(f, "universe_fn"):
+                    f.universe_fn = lambda d, _t=tradable: sorted(self.pit.members(d) & _t)
+            log.warning("UNIVERSE HISTORY on (gap_fill %s): %d snapshots %s..%s, %d symbols ever in the "
+                        "index, %d tradable", self.pit.gap_fill, len(self.pit.dates), self.pit.dates[0],
+                        self.pit.dates[-1], len(self.pit.all_symbols), len(scan))
         self._seen: set[str] = set()
         self._fresh: set[str] = set()
 
