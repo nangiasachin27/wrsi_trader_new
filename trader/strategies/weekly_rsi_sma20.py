@@ -11,6 +11,38 @@ from trader.strategies.base import Strategy, SymbolContext, register
 
 @register("weekly_rsi_sma20")
 class WeeklyRsiSma20(Strategy):
+
+    def exit_plan(self, sig) -> tuple[str, float | None]:
+        x = self.cfg["exit"]
+        if x.get("method", "sma20") == "supertrend":
+            return "no target; exit when a completed week closes below the weekly Supertrend", None
+        what = "low" if x.get("trigger", "wick") == "wick" else "close"
+        now = f" (now {sig.stop:.2f})" if sig.stop else ""
+        return (f"no target; exit when a completed week's {what} is at/below the weekly "
+                f"SMA{self.cfg['indicators']['sma_period']}{now}"), None
+
+    def describe_entry(self, sig) -> str:
+        o = self.cfg["open_checks"]
+        parts = ["buy at next open"]
+        gd = o.get("gap_down_tolerance_pct")
+        if gd is not None:
+            parts.append("skip if it opens below the signal close" if not gd
+                         else f"skip if it opens > {gd:g}% below the signal close")
+        if o.get("skip_if_open_below_sma"):
+            parts.append("skip if it opens below the stop (weekly SMA)")
+        if o.get("max_gap_up_pct") is not None:
+            parts.append(f"skip if it gaps up > {o['max_gap_up_pct']:g}%")
+        return "; ".join(parts)
+
+    def describe_exit(self) -> str:
+        x = self.cfg["exit"]
+        if x.get("method", "sma20") == "supertrend":
+            st = x.get("supertrend", {})
+            return (f"exit next open after a completed weekly candle closes below the weekly Supertrend "
+                    f"({st.get('period')}, {st.get('multiplier')})")
+        what = "low reaches or goes below" if x.get("trigger", "wick") == "wick" else "close is below"
+        return (f"exit next open after a completed weekly candle's {what} the weekly "
+                f"SMA{self.cfg['indicators']['sma_period']} (checked each day on the last completed week)")
     def __init__(self, cfg: dict):
         super().__init__(cfg)
         if cfg["exit"].get("mode", "weekly_close") != "weekly_close":

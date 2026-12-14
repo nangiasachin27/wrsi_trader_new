@@ -21,5 +21,15 @@
   "star": {
     "max_star_body_pct": 30.0, "min_first_body_pct": 60.0, "require_gap": false,
     "weight": 3.5
+  },
+  "doji_variants": {
+    "_note": "2026-12-09. dragonfly_doji (bullish) / gravestone_doji (bearish): body <= doji.max_body_pct, long shadow >= min_long_shadow_pct of the range, other shadow <= max_short_shadow_pct. require_trend: dragonfly only after a down move, gravestone only after an up move (trend_lookback bars). weight 0.0 so net_sentiment - and with it pullback_ma, sr_reversal and the candlestick filter - is unchanged; raise it only after testing.",
+    "min_long_shadow_pct": 60.0, "max_short_shadow_pct": 10.0, "require_trend": true, "trend_lookback": 5,
+    "weight": 0.0
+  },
+  "tweezer": {
+    "_note": "2026-12-09. tweezer_bottom (bullish) / tweezer_top (bearish): two consecutive candles whose lows (highs) differ by <= max_diff_range_pct % of the larger candle's range. require_colors: bottom = red then green, top = green then red. require_trend: a down (up) move into the first candle. min_body_pct: minimum body % of range for both candles (0 = off). weight 0.0 for the same reason as doji_variants.",
+    "max_diff_range_pct": 10.0, "require_colors": true, "require_trend": true, "trend_lookback": 5,
+    "min_body_pct": 0.0, "weight": 0.0
   }
 }

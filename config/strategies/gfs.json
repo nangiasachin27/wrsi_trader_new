@@ -1,0 +1,60 @@
+{
+  "_note": "Built 2026-12-09 from the user's spec, rules fixed before any backtest; see trader/strategies/gfs.py. Monthly RSI14 >= 60 and weekly RSI14 >= 60 (current unfinished month/week included, min_monthly_bars months of data required); daily RSI14's lowest value in the last touch_bars sessions within [daily_rsi_level - below, daily_rsi_level + above] and today's RSI above yesterday's; today a bullish alert candle (patterns). Buy next open only if it opens above the alert high (open_above_alert_high). Stop = lower of the alert low and the last confirmed swing low (swing_k each side, within swing_lookback); skip if > max_stop_pct below the close. Target 1 = daily RSI >= exit.rsi_target or the high reaching the previous swing high (most recent swing high above the alert high within target_lookback, fixed at entry; order cancelled if the next open is already at/above it): exit next open unless that bar has any bullish candlestick pattern, in which case trail: stop to the low of the last big green candle since entry (body >= big_body_pct of range and >= big_body_atr x ATR14), exit when a bearish candle's low touches SMA9 (sma_period; only after target 1). Close below the stop exits in both phases. Ranked by rs_rank only. Acceptance (pre-registered): >= 100 trades and PF > 1.2 in BOTH 2021-01..2023-12 and 2024-01..2026-11 on the point-in-time list, solo; no variant hunting. Disabled by default. GFS: daily RSI support at 40, target 1 includes RSI 60.",
+  "enabled": false,
+  "exclude_filters": [
+    "market_regime",
+    "resistance",
+    "trend_strength",
+    "sector_regime",
+    "quality",
+    "market_efficiency",
+    "candlestick",
+    "regime_match",
+    "sentiment"
+  ],
+  "market_regime_tag": "ANY",
+  "universe": "default",
+  "entry": {
+    "min_bars": 250,
+    "rsi_period": 14,
+    "rsi_window": 750,
+    "daily_rsi_level": 40.0,
+    "touch_bars": 3,
+    "below": 5.0,
+    "above": 5.0,
+    "weekly_rsi_min": 60.0,
+    "monthly_rsi_min": 60.0,
+    "min_weekly_bars": 60,
+    "min_monthly_bars": 36,
+    "patterns": [
+      "hammer",
+      "inverted_hammer",
+      "bullish_engulfing",
+      "piercing_line",
+      "morning_star",
+      "bullish_harami",
+      "tweezer_bottom",
+      "dragonfly_doji",
+      "marubozu"
+    ],
+    "alert_mode": "up_close",
+    "_alert_mode": "2026-12-12 (user): up_close = alert candle is any candle closing above the previous close (green or red; patterns no longer needed); patterns = the original rule (one of entry.patterns). green_rank_bonus is added to the ranking score of a green alert candle so it is taken ahead of red up-closes; 1.0 = always ahead.",
+    "green_rank_bonus": 1.0,
+    "rr_mode": "target",
+    "_rr_mode": "2026-12-13 (user): target = never skip for R:R; if the swing high is closer than min_rr x risk (alert day or actual open), target 1 = fill + min_rr x risk. filter = skip/cancel when short of min_rr (the 2026-12-11 rule).",
+    "open_above_alert_high": true,
+    "swing_k": 2,
+    "swing_lookback": 20,
+    "max_stop_pct": 10.0,
+    "min_rr": 2.0
+  },
+  "exit": {
+    "rsi_target": 60.0,
+    "target_lookback": 60,
+    "big_body_pct": 60.0,
+    "big_body_atr": 1.0,
+    "sma_period": 9,
+    "ath_checkpoint_r": 1.0,
+    "_ath_checkpoint_r": "2026-12-13 (user, option B): no swing high above (new high) -> target 1 = 1R checkpoint from the fill; bullish candle there -> trail; else stop to entry and hold for the min_rr (2R) target. 0 = off."
+  }
+}

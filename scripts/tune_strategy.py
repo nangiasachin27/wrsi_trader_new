@@ -501,25 +501,41 @@ def run_oos(a, base, filter_names: list[str], data_dir: Path, state_root: Path, 
     _add("as configured", tuple(bool(base.filters[n].get("enabled")) and n not in excl for n in filter_names))
 
     is_rows = {r["combo"]: r.to_dict() for _, r in ins.iterrows()}
+    # Reuse results from an earlier --oos pass on the same window (only failed/new combos re-run)
+    prev_oos: dict[str, dict] = {}
+    out = state_root / "tune_oos.csv"
+    if out.exists():
+        old = pd.read_csv(out)
+        if "oos_window" not in old.columns or (old["oos_window"] == a.oos).all():
+            for _, r in old.iterrows():
+                if pd.notna(r.get("OOS_cagr")):
+                    prev_oos[r["combo"]] = {"cagr_pct": r["OOS_cagr"], "max_dd_pct": r["OOS_dd"], "mar": r["OOS_mar"],
+                                            "closed_trades": r["OOS_n"], "profit_factor": r["OOS_pf"]}
+                if pd.notna(r.get("IS_cagr")) and r["combo"] not in is_rows:
+                    is_rows[r["combo"]] = {"cagr_pct": r["IS_cagr"], "max_dd_pct": r["IS_dd"], "mar": r["IS_mar"],
+                                           "closed_trades": r["IS_n"], "profit_factor": r["IS_pf"]}
     tasks = []
     for label, (tag, combo) in picks.items():
-        tasks.append(("oos", label, combo, o_start, o_end, state_root / "oos" / _short(label)))
+        if label not in prev_oos:
+            tasks.append(("oos", label, combo, o_start, o_end, state_root / "oos" / _short(label)))
         if label not in is_rows:              # e.g. "as configured" never visited by smart search
             tasks.append(("is", label, combo, pd.Timestamp(a.start).date(), pd.Timestamp(a.end).date(),
                           state_root / "is_extra" / _short(label)))
-    print(f"\nOUT-OF-SAMPLE check on {a.oos}: {len(picks)} combo(s), {len(tasks)} backtest(s)")
-    res: dict[tuple[str, str], dict] = {}
-    ex = ProcessPoolExecutor(max_workers=max(1, a.parallel), initializer=_init_worker, initargs=(str(data_dir),))
-    futs = {ex.submit(_run_one, (label, a.strategy, filter_names, combo, base, st, en, str(wd))): (kind, label)
-            for kind, label, combo, st, en, wd in tasks}
-    for f in as_completed(futs):
-        kind, label = futs[f]
-        r = f.result()
-        if r["ok"]:
-            res[(kind, label)] = r["stats"]
-        else:
-            print(f"  {kind} {label}: {r['error']}")
-    ex.shutdown(wait=True)
+    print(f"\nOUT-OF-SAMPLE check on {a.oos}: {len(picks)} combo(s), {len(tasks)} backtest(s) to run"
+          f"{f' ({len(prev_oos)} reused from the previous pass)' if prev_oos else ''}")
+    res: dict[tuple[str, str], dict] = {("oos", k): v for k, v in prev_oos.items()}
+    if tasks:
+        ex = ProcessPoolExecutor(max_workers=max(1, a.parallel), initializer=_init_worker, initargs=(str(data_dir),))
+        futs = {ex.submit(_run_one, (label, a.strategy, filter_names, combo, base, st, en, str(wd))): (kind, label)
+                for kind, label, combo, st, en, wd in tasks}
+        for f in as_completed(futs):
+            kind, label = futs[f]
+            r = f.result()
+            if r["ok"]:
+                res[(kind, label)] = r["stats"]
+            else:
+                print(f"  {kind} {label}: {r['error']}")
+        ex.shutdown(wait=True)
 
     rows = []
     for label, (tag, combo) in picks.items():
@@ -530,12 +546,12 @@ def run_oos(a, base, filter_names: list[str], data_dir: Path, state_root: Path, 
                      "IS_cagr": i_s.get("cagr_pct"), "IS_dd": i_s.get("max_dd_pct"), "IS_mar": i_s.get("mar"),
                      "IS_n": i_s.get("closed_trades"), "IS_pf": i_s.get("profit_factor"),
                      "OOS_cagr": o_s.get("cagr_pct"), "OOS_dd": o_s.get("max_dd_pct"), "OOS_mar": o_s.get("mar"),
-                     "OOS_n": o_s.get("closed_trades"), "OOS_pf": o_s.get("profit_factor"), "combo": label})
+                     "OOS_n": o_s.get("closed_trades"), "OOS_pf": o_s.get("profit_factor"),
+                     "oos_window": a.oos, "combo": label})
     t = pd.DataFrame(rows)
-    out = state_root / "tune_oos.csv"
     t.to_csv(out, index=False)
     pd.set_option("display.width", 220)
-    print(t.drop(columns="combo").to_string(index=False))
+    print(t.drop(columns=["combo", "oos_window"]).to_string(index=False))
     base_oos = t.loc[t["pick"].str.contains("all OFF"), "OOS_mar"]
     if len(base_oos) and pd.notna(base_oos.iloc[0]):
         b = float(base_oos.iloc[0])

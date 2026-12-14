@@ -16,7 +16,9 @@ class CapitalManager:
     def strategy_base(self, strategy: str, equity: float, mode: str | None = None) -> float:
         """mode overrides capital.mode for one strategy (its config's sizing.capital_mode)."""
         root = self.cap["base_capital"] if (mode or self.cap["mode"]) == "fixed" else equity
-        return root * self.cap["allocation_pct"][strategy] / 100.0
+        # a strategy missing from allocation_pct gets 100% (every strategy here is 100 anyway);
+        # before 2026-12-09 a new strategy crashed the run at its first fill
+        return root * float(self.cap["allocation_pct"].get(strategy, 100.0)) / 100.0
 
     def risk_amount(self, strategy: str, equity: float, mode: str | None = None,
                     risk_pct: float | None = None) -> float:

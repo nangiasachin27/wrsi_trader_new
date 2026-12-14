@@ -25,6 +25,17 @@ class SrReversal(Strategy):
     course explicitly prefers a clean momentum thrust over a staircase of swing points for
     this setup) - it's a simple closes-fell check, not a full swing-structure classifier."""
 
+    def exit_plan(self, sig) -> tuple[str, float | None]:
+        t = sig.meta.get("target")
+        if t:
+            return f"target {t:.2f} (next resistance zone), else a close at/below the stop", float(t)
+        return "no resistance above: exit on a close at/below the stop", None
+
+    def describe_exit(self) -> str:
+        x = self.cfg["exit"]
+        return (f"target: exit next open after a close within {x['target_tolerance_pct']:g}% of the next "
+                f"resistance zone; stop: a close at/below the stop (fixed)")
+
     def __init__(self, cfg: dict):
         super().__init__(cfg)
         self._zones_cfg = levels_cfg(cfg.get("levels_timeframe", "daily"), cfg.get("levels_config_path", "config/levels.json"))
@@ -70,7 +81,12 @@ class SrReversal(Strategy):
                       f"rejection of daily support zone {sup.price_low:.2f}-{sup.price_high:.2f} "
                       f"(strength {sup.strength}) by {names} after a fall into the level",
                       score=0, stop=stop, ref_price=px,
-                      meta={"zone_low": sup.price_low, "zone_high": sup.price_high, "patterns": names})
+                      meta={"zone_low": sup.price_low, "zone_high": sup.price_high, "patterns": names,
+                            # for the screener: the exit fires on a close within target_tolerance_pct
+                            # of the next resistance zone (re-derived daily while held)
+                            **({"target": round(zones["resistance"].price_low
+                                                * (1 - self.cfg["exit"]["target_tolerance_pct"] / 100.0), 2)}
+                               if zones.get("resistance") is not None else {})})
 
     def stop_level(self, ctx: SymbolContext, pos: Position) -> float | None:
         return None  # static target trade - keep whatever stop was set at entry, no trailing

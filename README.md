@@ -36,6 +36,21 @@ the existing ones, don't merge by hand).
 All 4 new strategies default to `"enabled": false` in their own config file, so
 nothing changes for your existing default-config backtests until you opt in.
 
+## Screener: today's suggestions without touching the book
+
+`scan` runs the normal EOD entry scan (same strategies, filters and ranking as `eod`) on a
+throw-away state with an empty book and unlimited slots. Nothing in `state/` is read or written.
+
+    python scripts/fetch_history.py                                   # refresh data_cache first
+    python -m trader.cli scan                                         # all enabled strategies, latest trading day
+    python -m trader.cli scan --strategy weekly_rsi_sma20 --date 2026-12-04
+    python -m trader.cli scan --csv scan.csv --wide                   # also save; full-width text
+    python -m trader.cli scan --source live                           # fetch through Upstox instead of the cache
+
+Output: candidates (rank, strategy, signal close, stop, risk %, suggested qty for a fresh book; --capital 5L to size for your own amount),
+how to enter and exit each strategy's trades, and every signal blocked by a filter with the reason.
+Exits for positions you already hold are what `eod` is for.
+
 ## Running them in isolation, to compare
 
 New `--strategy` CLI flag overrides which strategy configs are enabled for one run,

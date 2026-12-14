@@ -82,6 +82,12 @@ class Engine:
                         self.pit.dates[-1], len(self.pit.all_symbols), len(scan))
         self._seen: set[str] = set()
         self._fresh: set[str] = set()
+        # Idle-cash sleeve (risk_config portfolio.cash_sleeve; off = None = original behaviour)
+        self.sleeve = None
+        sc = settings.risk["portfolio"].get("cash_sleeve") or {}
+        if sc.get("enabled"):
+            from trader.portfolio.sleeve import CashSleeve
+            self.sleeve = CashSleeve(sc, provider, broker, store, settings.system["execution"]["slippage_bps"])
 
     # ---- helpers ---------------------------------------------------------------------------
     def _ctx(self, sym: str, asof: date) -> SymbolContext | None:
@@ -188,7 +194,9 @@ class Engine:
         cands: list[Signal] = []
         for name, strat in self.strategies.items():
             members = self.pit.members(asof) if self.pit is not None else None
-            for sym in self._universe(name):
+            scan = self._universe(name)
+            strat.prepare(asof, self.provider, scan if members is None else [x for x in scan if x in members])
+            for sym in scan:
                 if sym in pf.positions or any(c.symbol == sym for c in cands):
                     continue
                 if members is not None and sym not in members:
@@ -239,7 +247,16 @@ class Engine:
                         score_fracs.append(res.score / fmax)
                     if not res.passed and blocked_by is None:
                         blocked_by = fname
-                sig.score = sum(score_fracs) / len(score_fracs) if score_fracs else 0.0
+                # No scoring filter for this candidate (all excluded): system.ranking.unscored_score.
+                # 0.0 (default, original behaviour) ranks it below EVERY scored candidate, so a
+                # strategy with no ranking filter is starved of slots whenever others compete;
+                # 0.5 = neutral (mid-scale) so it competes evenly. Found 2026-12-05: pullback_ma
+                # without sector_regime and new_high_momentum without filters got ~0 trades.
+                sig.score = (sum(score_fracs) / len(score_fracs) if score_fracs
+                             else float(self.s.system.get("ranking", {}).get("unscored_score", 0.0)))
+                # A strategy's own ranking preference (2026-12-12, gfs family: green alert candles
+                # ahead of red ones). Absent = 0, so every other strategy ranks exactly as before.
+                sig.score += float(sig.meta.get("rank_bonus") or 0.0)
                 sig.meta["filters"] = {k: {"passed": r.passed, "reason": r.reason, "score": r.score, **r.meta}
                                        for k, r in results.items()}
                 if blocked_by:
@@ -300,6 +317,8 @@ class Engine:
                 self._regime_gross_pct(asof)
             except Exception as e:  # noqa: BLE001 - a reporting step must never block EOD
                 log.warning("GROSS REGIME %s: could not evaluate (%s)", asof, e)
+        if self.sleeve is not None:
+            self.sleeve.eod(pf, asof)
         self.store.save_pending(orders)
         self.store.save_portfolio(pf)
         self.store.append_equity(asof, pf)
@@ -315,13 +334,15 @@ class Engine:
         keep = [o for o in pending if o.exec_date > iso]
         for o in (o for o in pending if o.exec_date < iso):
             self.store.journal(date=asof, symbol=o.symbol, event="STALE_DROPPED", action=o.action)
-        if not due:
+        if not due and self.sleeve is None:
             log.info("OPEN %s: no pending orders due", asof)
             self.store.save_pending(keep)
             return
 
         syms = sorted({o.symbol for o in due})
-        opens = self.provider.get_open_quotes(syms, asof)
+        gold = self.sleeve.gold_symbol if self.sleeve is not None else None
+        quote_syms = syms + ([gold] if gold and gold not in syms else [])
+        opens = self.provider.get_open_quotes(quote_syms, asof) if quote_syms else {}
         missing = [x for x in syms if opens.get(x) is None]
         if missing:
             log.error("OPEN %s: no opening quote for %s", asof, ", ".join(missing))
@@ -351,8 +372,13 @@ class Engine:
                 continue
             self._trim(pf, pos, o, px, asof)
 
+        # Idle-cash sleeve: gold units count as cash while buys are sized, then the sleeve is
+        # re-sized to what the buys left over (net change traded only).
+        held = self.sleeve.release(pf, opens) if self.sleeve is not None else 0
         for o in sorted((o for o in due if o.action in ("ENTRY", "ADD")), key=lambda x: -x.score):
             self._buy(pf, o, opens.get(o.symbol), prev_day, asof)
+        if self.sleeve is not None:
+            self.sleeve.rebalance(pf, opens, held, asof)
 
         self.store.save_portfolio(pf)
         self.store.save_pending(keep)
@@ -558,7 +584,10 @@ class Engine:
             # because pos.stop itself moves (breakeven, trails) during the trade.
             pf.positions[o.symbol] = Position(o.symbol, o.strategy, [lot], o.stop, fill.price,
                                               fees_paid=fill.fees, opened=fill.date,
-                                              meta={"initial_stop": o.stop})
+                                              meta={"initial_stop": o.stop,
+                                                    # entry-time facts a strategy's exits need
+                                                    # (e.g. the target level), frozen at entry
+                                                    **(o.meta.get("position_meta") or {})})
         else:
             p = pf.positions[o.symbol]
             p.lots.append(lot)

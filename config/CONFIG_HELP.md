@@ -82,6 +82,7 @@ Read by the engine (`trader/engine/orchestrator.py`), `trader/risk/capital.py`, 
 | `max_total_open_risk_pct_of_base` | number (%) | `8.0` | Cap on the sum of open risk (entry→stop, profit-locked lots count 0) across positions. |
 | `max_gross_exposure_pct` | number (%) \| `null` | `null` | **Fixed gross-exposure cap**: open positions + a new buy may not exceed this % of current equity; the order is shrunk to fit, or skipped below `min_notional`. Buy-time only — winners are never trimmed. `null` = off. Example: `80`. |
 | `regime_gross_exposure` | object | see 2.4 | **Trend-aware gross cap** — overrides `max_gross_exposure_pct` when enabled. |
+| `cash_sleeve` | object | see 2.4a | **Idle-cash sleeve** — interest on idle cash, optionally gold. Off by default. |
 
 ### 2.4 `portfolio.regime_gross_exposure` (trend-aware gross cap)
 | Key | Values | Current | Meaning |
@@ -101,6 +102,30 @@ Read by the engine (`trader/engine/orchestrator.py`), `trader/risk/capital.py`, 
 Robustness notes (Nov 2026 sweeps): `bear_pct` 60–80 and thresholds 60/40 hold up; slower signals
 (`smooth_days` 10, `sma_period` 100) performed as badly as the index signal. Visualize first with
 `python scripts\trend_signals.py --start 2021-01-01`.
+
+### 2.4a `portfolio.cash_sleeve` (idle-cash sleeve, added 2026-11-28)
+Cash the stock book is not using earns something. Stock buys always come first: at each open the
+gold units count as cash, buys are processed, then the sleeve is re-sized and only the net change
+is traded. Sleeve activity is **not** in the trade log (per-strategy stats unchanged); it shows in
+the equity curve, `daily_equity.csv`'s `sleeve_value` column, `portfolio.json` → `sleeve`, the
+regression summary line `cash sleeve`, and journal `SLEEVE_SIGNAL` / `SLEEVE_TRADE` / `SLEEVE_INTEREST`.
+
+| Key | Values | Current | Meaning |
+|---|---|---|---|
+| `enabled` | `true` \| `false` | `false` | Master switch. |
+| `reserve_pct` | number (%) | `2.0` | Share of equity always left in plain cash (fees, rounding). |
+| `liquid.enabled` | `true` \| `false` | `true` | Interest on idle cash. Modelled as a yield — LIQUIDBEES pays its return as dividend units, so its price series can't be backtested. |
+| `liquid.yield_pct_by_year` | `{"2024": 6.0, …}` | 3.0 / 3.0 / 4.3 / 6.0 / 6.0 / 5.3 / 4.8 (2020–26) | Approximate net liquid-ETF returns per year. Replace with actual figures if you have them. |
+| `liquid.default_yield_pct` | number (%) | `5.0` | Years not in the map. |
+| `gold.enabled` | `true` \| `false` | `false` | Gold leg. Needs `data_cache\GOLDBEES.csv` (`python scripts\fetch_history.py --symbols GOLDBEES`); without it the leg stays off with a warning. |
+| `gold.symbol` | symbol | `"GOLDBEES"` | Must be in `universe.json` instruments. |
+| `gold.sma_period` / `sma_buffer_pct` | int / % | `100` / `1.0` | On from a close above SMA + buffer, off at a close below SMA − buffer (hysteresis). |
+| `gold.max_pct_of_equity` | number (%) | `30.0` | Gold cap; the rest of idle cash stays in the liquid leg. |
+| `gold.rebalance_band_pct` | number (%) | `2.0` | Skip re-sizing changes smaller than this share of equity (less churn). |
+| `gold.stt_exempt` | `true` \| `false` | `true` | Gold ETFs pay no STT; other charges from `fee_config.json` apply. |
+
+Test without gold first (`--set risk.portfolio.cash_sleeve.enabled=true`): gold's 2024–26 run
+flatters any backtest of that window.
 
 ### 2.5 `pyramiding`
 | Key | Values | Current | Meaning |
@@ -286,6 +311,82 @@ level exits trigger on the close and fill at the next open (unless `execution.mo
 | `entry.prefer_small_range` / `max_range_atr_mult` | bool / number | `true` / `1.0` | Only inside bars with range ≤ this × ATR. |
 | `exit.atr_period` / `atr_mult` / `buffer_pct` | int / number / % | `10` / `1.75` / `0.0` | Tight chandelier trail. |
 
+### 5.8 oversold_snapback — 2-day RSI dip in a top-100-liquidity stock above SMA200 (added 2026-11-28, disabled)
+Short-term mean reversion, rules fixed before any backtest. Ranked by `rs_rank` only; every other
+filter is in `exclude_filters`.
+
+| Key | Values | Current | Meaning |
+|---|---|---|---|
+| `entry.liquidity_top_n` / `liquidity_lookback` | integer | `100` / `60` | Each day only the top N scanned symbols by median traded value (close × volume) over the lookback are eligible — point-in-time, no index list needed. |
+| `entry.trend_sma` | integer | `200` | Close must be above this SMA. |
+| `entry.rsi_period` / `rsi_max` | int / number | `2` / `10` | Wilder RSI must be below `rsi_max`. |
+| `entry.max_ibs` | 0–1 | `0.25` | Close within the bottom 25% of the day's range. |
+| `entry.atr_period` / `stop_atr_mult` | int / number | `14` / `3.0` | Disaster stop = entry close − 3 × ATR (close-based, never trailed). |
+| `entry.min_bars` | integer | `210` | |
+| `exit.exit_sma` | integer | `5` | Exit at the next open after a close above this SMA. |
+| `exit.max_hold_days` | integer | `7` | Time stop, sessions held including the entry day. |
+
+### 5.9 sr_bounce_breakout — bullish alert candle at support in a sideways range (added 2026-12-04, disabled)
+Strategy 1. Alert candle = a bullish pattern (`entry.patterns`) whose low reaches a support zone
+(within `support_tol_atr` ATR) and closes above it, while `PriceAction.is_sideways` holds. Buy at the
+next open **only if it opens above the alert high** (else cancelled, journal `ENTRY_SKIPPED`); stop =
+alert low. Exit when price reaches the resistance zone above without closing above it; a bullish
+close above it switches to a trailing stop (breakout candle's low, then each newer bullish candle's
+low). Zones: fractal engine, daily. Ranked by `rs_rank` only.
+
+| Key | Values | Current | Meaning |
+|---|---|---|---|
+| `entry.patterns` | list of names | hammer, bullish_engulfing, piercing_line, morning_star, bullish_harami | Alert-candle patterns (`trader/core/candlestick.py`). |
+| `entry.require_sideways` | `true` \| `false` | `true` | Alert candle only counts in a sideways market. |
+| `entry.sideways.*` | numbers | ADX 14 < 20; 40-bar range ≤ 6 ATR | `PriceAction.is_sideways` settings. |
+| `entry.support_tol_atr` | number | `0.25` | How close the low must come to the support zone. |
+
+### 5.10 sr_cip_retest — change-of-polarity retest (added 2026-12-04, disabled)
+Strategy 2. `PriceAction.change_of_polarity`: a bullish candle closes above a resistance zone (out of a
+sideways base, judged the bar before), price runs ≥ `min_move_atr` ATR above it within `max_age`
+sessions with no close back below the zone, then retests it (low within `retest_tol_atr` ATR of the
+zone top, close above it) on a bullish alert candle. Buy next open only if it opens above the alert
+high; stop = alert low, trailed to each newer bullish candle's low; exit on a close below the stop or
+below SMA(`exit.sma_period`).
+
+| Key | Values | Current | Meaning |
+|---|---|---|---|
+| `entry.require_sideways_base` | `true` \| `false` | `true` | The breakout must come out of a sideways base. |
+| `entry.max_age` | sessions | `30` | Latest the retest may come after the breakout. |
+| `entry.min_move_atr` | number | `1.5` | How far price must run from the level before the retest. |
+| `entry.retest_tol_atr` | number | `0.25` | How close the retest low must come to the old resistance top. |
+| `exit.sma_period` | integer | `20` | Exit on a close below this SMA (or the trailing stop, whichever first). |
+
+### 5.11 gfs, gfs_cip, agfs — multi-timeframe RSI pullback (added 2026-12-09, disabled)
+GFS = monthly RSI14 ≥ 60 and weekly RSI14 ≥ 60 (the current, unfinished month/week included), daily RSI14
+taking support at a level (gfs, gfs_cip: 40; agfs: 60) and a bullish alert candle today. gfs_cip also
+needs the alert candle to be a change-of-polarity retest (same detector as sr_cip_retest). Buy next open
+only if it opens above the alert high. Stop = lower of the alert low and the last confirmed swing low.
+Target 1 = daily RSI ≥ `exit.rsi_target` (gfs, gfs_cip) or the high reaching the previous swing high:
+exit unless that bar shows any bullish candlestick pattern, in which case trail the stop to the last
+big green candle's low and exit when a red candle touches SMA9. Close below the stop exits any time.
+
+| Key | Values | Current | Meaning |
+|---|---|---|---|
+| `entry.daily_rsi_level` | number | `40` (agfs `60`) | The daily RSI support level. |
+| `entry.touch_bars` / `below` / `above` | int / pts / pts | `3` / `3` / `4` | Lowest daily RSI of the last `touch_bars` sessions must be in [level − below, level + above]; today's RSI must be above yesterday's. |
+| `entry.weekly_rsi_min` / `monthly_rsi_min` | number | `60` / `60` | Higher-timeframe RSI floors (current bar included). |
+| `entry.min_weekly_bars` / `min_monthly_bars` | bars | `60` / `36` | Skip stocks without this much weekly/monthly history (monthly RSI is unreliable before that). |
+| `entry.alert_mode` | `"up_close"` \| `"patterns"` | `"up_close"` | Alert candle (2026-12-12): `up_close` = any candle closing above the previous close, green or red; `patterns` = one of `entry.patterns` (original rule). |
+| `entry.green_rank_bonus` | number | `1.0` | Added to a green alert candle's ranking score (up_close mode) so it is taken ahead of red up-closes when slots are short; 1.0 = always ahead, 0 = no preference. Note: it also lifts it above other strategies' candidates in a combined run. |
+| `entry.patterns` | list | hammer, inverted_hammer, bullish_engulfing, piercing_line, morning_star, bullish_harami, tweezer_bottom, dragonfly_doji | Alert candles. |
+| `entry.open_above_alert_high` | `true` \| `false` | `true` | Cancel the order unless the next open is above the alert high. |
+| `entry.swing_k` / `swing_lookback` | bars | `2` / `20` | Swing low for the stop: fractal with `swing_k` bars each side, within `swing_lookback` sessions. |
+| `entry.max_stop_pct` | % | `10` | Skip if the stop is further than this below the alert close. |
+| `entry.min_rr` | number | `3.0` | Minimum risk:reward (added 2026-12-11; 0 = off). Reward to target 1's swing high ≥ min_rr × risk to the stop, measured from the alert high on the alert day and again from the actual open (order cancelled if short). No swing high above → target 1 = fill + min_rr × risk. The RSI-60 target still applies. |
+| `entry.rr_mode` | `"target"` \| `"filter"` | `"target"` | 2026-12-13. `target`: never skip for R:R — if the swing high is closer than `min_rr` × risk (on the alert day or from the actual open), target 1 = fill + `min_rr` × risk. `filter`: skip/cancel when short (the 2026-12-11 rule). |
+| `entry.cip_max_age` / `cip_min_move_atr` / `cip_retest_tol_atr` | | `30` / `1.5` / `0.25` | gfs_cip only: the CIP retest rules. |
+| `exit.rsi_target` | number \| `null` | `60` (agfs `null`) | Target 1 on daily RSI; null = swing high only. |
+| `exit.target_lookback` | sessions | `60` | Where to look for the previous swing high above the alert high (fixed at entry; the order is cancelled if the next open is already at/above it). |
+| `exit.big_body_pct` / `big_body_atr` | % / ATR | `60` / `1.0` | "Big green candle" for the trailing stop: body ≥ this % of range and ≥ this × ATR14. |
+| `exit.sma_period` | integer | `9` | Phase 2 only: exit when a red candle's low touches this SMA. |
+| `exit.ath_checkpoint_r` | R | `1.0` | 2026-12-13, option B. With `min_rr` on and no swing high above (a new high): target 1 is a checkpoint at fill + this × risk. Bullish candle there → trail; otherwise the stop moves to the entry price and the trade holds for the `min_rr` target (2R), where the usual target-1 rule applies. The screener shows this 1R level as target 1. 0 = off. |
+
 ---
 
 ## 6. Filters
@@ -464,6 +565,8 @@ Shape thresholds (ratios, so they work on any timeframe) and weights (relative c
 | `harami` | `min_first_body_pct` 50, `max_second_body_ratio` 50, `weight` 1.5 | |
 | `piercing_dark_cloud` | `min_first_body_pct` 60, `require_gap` false, `weight` 2.0 | `require_gap: true` = strict textbook. |
 | `star` | `max_star_body_pct` 30, `min_first_body_pct` 60, `require_gap` false, `weight` 3.5 | Morning/evening star. |
+| `doji_variants` | `min_long_shadow_pct` 60, `max_short_shadow_pct` 10, `require_trend` true, `trend_lookback` 5, `weight` 0.0 | Dragonfly doji (bullish) / gravestone doji (bearish). Body ≤ `doji.max_body_pct`. `require_trend`: dragonfly only after a down move, gravestone only after an up move. Weight 0 = no effect on net_sentiment (pullback_ma, sr_reversal, candlestick filter). |
+| `tweezer` | `max_diff_range_pct` 10, `require_colors` true, `require_trend` true, `trend_lookback` 5, `min_body_pct` 0, `weight` 0.0 | Tweezer bottom (bullish) / top (bearish): two candles whose lows (highs) differ by ≤ 10% of the larger range; red→green (green→red) when `require_colors`; down (up) move into candle 1 when `require_trend`. Weight 0 as above. |
 
 A weight of `0` makes a pattern informational only.
 

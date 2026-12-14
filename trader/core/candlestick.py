@@ -130,6 +130,33 @@ def _hammer_family(bars: pd.DataFrame, i: int, cfg: dict) -> PatternMatch | None
 register_pattern("hammer_family")(_hammer_family)
 
 
+@register_pattern("doji_variants")
+def _doji_variants(bars: pd.DataFrame, i: int, cfg: dict) -> PatternMatch | None:
+    """Dragonfly doji (open/close at the top, long lower shadow - sellers pushed price down and
+    buyers took it all back) and gravestone doji (the mirror). Added 2026-12-09.
+    Shape: body_pct <= doji.max_body_pct (it is a doji first - the plain neutral "doji" match
+    still fires alongside), the long shadow >= min_long_shadow_pct of the range and the other
+    shadow <= max_short_shadow_pct of the range.
+    require_trend=true (default): dragonfly only after a down move, gravestone only after an up
+    move (same _prior_trend heuristic as hammer_family) - the textbook reading. false: the shape
+    alone decides. A dragonfly can also match hammer_family's hammer (a hammer with ~no body);
+    detect_patterns returns both."""
+    c = cfg.get("doji_variants")
+    if not c:
+        return None
+    s = _shape(bars, i)
+    if s["range"] <= 0 or s["body_pct"] > cfg["doji"]["max_body_pct"]:
+        return None
+    long_min = c["min_long_shadow_pct"] / 100.0 * s["range"]
+    short_max = c["max_short_shadow_pct"] / 100.0 * s["range"]
+    trend = _prior_trend(bars, i, c["trend_lookback"]) if c.get("require_trend", True) else None
+    if s["lower_shadow"] >= long_min and s["upper_shadow"] <= short_max and trend in (None, "down"):
+        return PatternMatch("dragonfly_doji", "bullish", c["weight"], 1)
+    if s["upper_shadow"] >= long_min and s["lower_shadow"] <= short_max and trend in (None, "up"):
+        return PatternMatch("gravestone_doji", "bearish", c["weight"], 1)
+    return None
+
+
 # ---- two-candle -----------------------------------------------------------------------------
 
 @register_pattern("engulfing")
@@ -178,6 +205,40 @@ def _piercing_dark_cloud(bars: pd.DataFrame, i: int, cfg: dict) -> PatternMatch 
         return PatternMatch("piercing_line", "bullish", c["weight"], 2)
     if p["bullish"] and s["bearish"] and gap_ok_bear and p["o"] < s["c"] < p["c"] and s["c"] < mid:
         return PatternMatch("dark_cloud_cover", "bearish", c["weight"], 2)
+    return None
+
+
+@register_pattern("tweezer")
+def _tweezer(bars: pd.DataFrame, i: int, cfg: dict) -> PatternMatch | None:
+    """Tweezer bottom: two consecutive candles with (nearly) the same low - the second test of
+    the low held. Tweezer top: the same highs. Added 2026-12-09.
+    "Same": |low1 - low2| <= max_diff_range_pct % of the larger of the two candles' ranges
+    (scale-free, so one number works on daily/weekly bars).
+    require_colors=true (default): bottom = bearish candle then bullish candle, top = bullish
+    then bearish (the common textbook form). false: any colors.
+    require_trend=true (default): bottom only after a down move into candle 1, top only after an
+    up move (_prior_trend over trend_lookback bars ending before candle 1).
+    min_body_pct: each candle's body must be at least this % of its range (0 = off), to keep two
+    dojis with equal lows from counting if you want that."""
+    c = cfg.get("tweezer")
+    if not c or i < 1:
+        return None
+    p, s = _shape(bars, i - 1), _shape(bars, i)
+    rng = max(p["range"], s["range"])
+    if rng <= 0:
+        return None
+    tol = c["max_diff_range_pct"] / 100.0 * rng
+    mb = c.get("min_body_pct", 0.0)
+    if p["body_pct"] < mb or s["body_pct"] < mb:
+        return None
+    colors = c.get("require_colors", True)
+    trend = _prior_trend(bars, i - 1, c["trend_lookback"]) if c.get("require_trend", True) else None
+    if abs(p["l"] - s["l"]) <= tol and (not colors or (p["bearish"] and s["bullish"])) \
+            and trend in (None, "down"):
+        return PatternMatch("tweezer_bottom", "bullish", c["weight"], 2)
+    if abs(p["h"] - s["h"]) <= tol and (not colors or (p["bullish"] and s["bearish"])) \
+            and trend in (None, "up"):
+        return PatternMatch("tweezer_top", "bearish", c["weight"], 2)
     return None
 
 

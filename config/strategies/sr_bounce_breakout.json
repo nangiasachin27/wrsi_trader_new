@@ -1,0 +1,16 @@
+{
+  "_note": "Strategy 1 - support resistance breakout (built 2026-12-04, rules fixed before any backtest; see trader/strategies/sr_price_action.py). Sideways market (ADX14 < 20 and the last 40 sessions inside 6 ATR) + a bullish reversal candle (hammer / bullish engulfing / piercing line / morning star / bullish harami) whose low reaches a support zone (within 0.25 ATR) and closes above it = alert candle. Buy next open ONLY if it opens above the alert high; stop = alert low. Target = the resistance zone above: exit when price reaches it without a close above it; a bullish close above it is the breakout - stay in, stop to the breakout candle's low, then the low of each newer bullish candle; exit on a close below the stop. Zones: fractal engine, daily. Ranked by rs_rank only. Acceptance: >= 100 trades and PF > 1.2 in BOTH 2021-01..2023-12 and 2024-01..2026-11 (point-in-time), then a book MAR gain. Close cousin of the retired range_bounce (PF 0.68) - the open-above confirmation and the post-breakout trail are what is new. Disabled by default.",
+  "enabled": false,
+  "exclude_filters": ["market_regime", "resistance", "trend_strength", "sector_regime", "quality",
+                      "market_efficiency", "candlestick", "regime_match", "sentiment"],
+  "market_regime_tag": "SIDEWAYS",
+  "universe": "default",
+  "entry": {
+    "min_bars": 150,
+    "patterns": ["hammer", "bullish_engulfing", "piercing_line", "morning_star", "bullish_harami"],
+    "require_sideways": true,
+    "sideways": {"adx_period": 14, "adx_max": 20, "lookback": 40, "max_range_atr": 6.0, "atr_period": 14},
+    "support_tol_atr": 0.25,
+    "atr_period": 14
+  }
+}

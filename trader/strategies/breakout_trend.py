@@ -31,6 +31,17 @@ class BreakoutTrend(Strategy):
     name room while still tightening automatically on a choppier one, instead of clipping every
     name on the same fixed daily lookback regardless of how it actually moves."""
 
+    def exit_plan(self, sig) -> tuple[str, float | None]:
+        x = self.cfg["exit"]
+        return (f"no target; trail = highest close - {x['atr_mult']:g}xATR{x['atr_period']}, "
+                f"starts at stop {sig.stop:.2f}" if sig.stop else
+                f"no target; trail = highest close - {x['atr_mult']:g}xATR{x['atr_period']}"), None
+
+    def describe_exit(self) -> str:
+        x = self.cfg["exit"]
+        return (f"trailing stop: exit next open after a close <= highest close since entry - "
+                f"{x['atr_mult']:g} x ATR{x['atr_period']} (chandelier, only moves up)")
+
     def __init__(self, cfg: dict):
         super().__init__(cfg)
         self._zones_cfg = levels_cfg(cfg.get("levels_timeframe", "daily"), cfg.get("levels_config_path", "config/levels.json"))

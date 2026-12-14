@@ -29,6 +29,17 @@ class InsideBarBreakout(Strategy):
     (shorter ATR lookback, smaller multiple than breakout_trend's) - the goal is locking in the
     quick expansion leg once it starts, not giving it room to ride for months."""
 
+    def exit_plan(self, sig) -> tuple[str, float | None]:
+        x = self.cfg["exit"]
+        return (f"no target; trail = highest close - {x['atr_mult']:g}xATR{x['atr_period']}, "
+                f"starts at stop {sig.stop:.2f}" if sig.stop else
+                f"no target; trail = highest close - {x['atr_mult']:g}xATR{x['atr_period']}"), None
+
+    def describe_exit(self) -> str:
+        x = self.cfg["exit"]
+        return (f"trailing stop: exit next open after a close <= highest close since entry - "
+                f"{x['atr_mult']:g} x ATR{x['atr_period']} (chandelier, only moves up)")
+
     def entry_signal(self, ctx: SymbolContext) -> Signal | None:
         c = self.cfg["entry"]
         d = ctx.daily

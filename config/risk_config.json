@@ -8,7 +8,10 @@
       "pullback_ma": 100,
       "sr_reversal": 100,
       "inside_bar_breakout": 100,
-      "new_high_momentum": 100
+      "new_high_momentum": 100,
+      "oversold_snapback": 100,
+      "sr_bounce_breakout": 100,
+      "sr_cip_retest": 100
     }
   },
   "per_trade": {
@@ -30,6 +33,14 @@
       "bear_pct": 80,
       "breadth": {"sma_period": 50, "smooth_days": 5, "bull_on_pct": 55, "bull_off_pct": 45, "min_symbols": 50},
       "index": {"benchmark_symbol": "NIFTY500", "timeframe_rule": "W-FRI", "sma_period": 20, "buffer_pct": 0.0, "min_bars": 30}
+    },
+    "cash_sleeve": {
+      "_note": "Idle-cash sleeve (trader/portfolio/sleeve.py). Cash the stock book is not using earns: liquid = interest at yield_pct_by_year (approximate net liquid-ETF/overnight returns; LIQUIDBEES pays its return as dividend units, so it is modelled as a yield, not from bars), and optionally gold = GOLDBEES from a close above SMA(sma_period) + sma_buffer_pct until a close below SMA - sma_buffer_pct (hysteresis), no STT (stt_exempt), capped at max_pct_of_equity, the rest staying in liquid. Stock buys always come first: gold units count as cash at each open and only the net change is traded; changes smaller than rebalance_band_pct of equity are skipped. reserve_pct of equity stays in plain cash. Gold needs GOLDBEES bars: python scripts/fetch_history.py --symbols GOLDBEES. Sleeve activity is not in the trade log (per-strategy stats unchanged) - see the equity curve, the sleeve_value column and journal SLEEVE_* events.",
+      "enabled": false,
+      "reserve_pct": 2.0,
+      "liquid": {"enabled": true, "default_yield_pct": 5.0,
+                 "yield_pct_by_year": {"2020": 3.0, "2021": 3.0, "2022": 4.3, "2023": 6.0, "2024": 6.0, "2025": 5.3, "2026": 4.8}},
+      "gold": {"enabled": false, "symbol": "GOLDBEES", "sma_period": 100, "sma_buffer_pct": 1.0, "max_pct_of_equity": 30.0, "rebalance_band_pct": 2.0, "stt_exempt": true}
     }
   },
   "pyramiding": {

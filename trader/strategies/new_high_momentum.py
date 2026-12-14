@@ -54,6 +54,17 @@ class NewHighMomentum(Strategy):
     see config/strategies/new_high_momentum.json's _note. Disabled by default. Validate with a
     direct backtest / scripts/tune_strategy.py before enabling."""
 
+    def exit_plan(self, sig) -> tuple[str, float | None]:
+        x = self.cfg["exit"]
+        return (f"no target; trail = highest close - {x['atr_mult']:g}xATR{x['atr_period']}, or a close "
+                f"> {x['trend_fail_buffer_pct']:g}% below SMA{x['trend_fail_sma_period']}"), None
+
+    def describe_exit(self) -> str:
+        x = self.cfg["exit"]
+        return (f"trailing stop: exit next open after a close <= highest close since entry - "
+                f"{x['atr_mult']:g} x ATR{x['atr_period']}, or a close > {x['trend_fail_buffer_pct']:g}% "
+                f"below SMA{x['trend_fail_sma_period']}")
+
     def __init__(self, cfg: dict):
         super().__init__(cfg)
 

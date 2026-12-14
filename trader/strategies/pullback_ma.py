@@ -25,6 +25,13 @@ class PullbackMA(Strategy):
     - once price is riding the trend again, a close back through that MA is the course's own
     "market structure changed" signal."""
 
+    def exit_plan(self, sig) -> tuple[str, float | None]:
+        return f"no target; exit on a close at/below SMA{self.cfg['exit']['trail_sma_period']}", None
+
+    def describe_exit(self) -> str:
+        x = self.cfg["exit"]
+        return f"exit next open after a close at/below SMA{x['trail_sma_period']} (trend break)"
+
     def __init__(self, cfg: dict):
         super().__init__(cfg)
         self._candle_cfg = candlestick_cfg(cfg.get("candlestick_config_path", "config/candlestick_patterns.json"))

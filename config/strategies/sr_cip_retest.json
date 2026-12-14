@@ -1,0 +1,45 @@
+{
+  "_note": "Strategy 2 - support resistance CIP (change of polarity; built 2026-12-04, rules fixed before any backtest; see trader/strategies/sr_price_action.py and trader/core/price_action.py). A bullish candle closes above a resistance zone (the previous close at/below it) after a sideways base (ADX14 < 20, last 40 sessions inside 6 ATR, judged on the bar before the breakout); within 30 sessions price runs >= 1.5 ATR above the zone without any close below it, then comes back: today's low within 0.25 ATR of the zone top and the close above it, on a bullish reversal candle = alert candle. Buy next open ONLY if it opens above the alert high; stop = alert low, trailed to the low of each newer bullish candle; exit on a close below the stop or a close below SMA20, whichever first. Zones: fractal engine, daily. Ranked by rs_rank only. Acceptance: >= 100 trades and PF > 1.2 in BOTH 2021-01..2023-12 and 2024-01..2026-11 (point-in-time), then a book MAR gain. Disabled by default. v2 switches added 2026-12-04 after the first months of the solo run showed SMA20 exits firing within 1-2 days of entry (defaults reproduce the original rules): entry.stop_mode 'alert_low'|'zone_low' (stop at the old resistance zone's low), exit.sma_exit_mode 'always'|'after_close_above' (SMA exit armed only after a close above it since entry), exit.trail_after_r null|number (trail only once up that many times the initial risk). Two pre-registered variants only: pit_s2_sma (sma_exit_mode after_close_above) and pit_s2_v2 (all three: zone_low, trail_after_r 1.0, after_close_above); judged per period like v1, no further tuning.",
+  "enabled": false,
+  "exclude_filters": [
+    "market_regime",
+    "resistance",
+    "trend_strength",
+    "sector_regime",
+    "quality",
+    "market_efficiency",
+    "candlestick",
+    "regime_match",
+    "sentiment"
+  ],
+  "market_regime_tag": "ANY",
+  "universe": "default",
+  "entry": {
+    "min_bars": 150,
+    "patterns": [
+      "hammer",
+      "bullish_engulfing",
+      "piercing_line",
+      "morning_star",
+      "bullish_harami"
+    ],
+    "require_sideways_base": true,
+    "sideways": {
+      "adx_period": 14,
+      "adx_max": 20,
+      "lookback": 40,
+      "max_range_atr": 6.0,
+      "atr_period": 14
+    },
+    "max_age": 30,
+    "min_move_atr": 1.5,
+    "retest_tol_atr": 0.25,
+    "atr_period": 14,
+    "stop_mode": "alert_low"
+  },
+  "exit": {
+    "sma_period": 20,
+    "sma_exit_mode": "always",
+    "trail_after_r": null
+  }
+}

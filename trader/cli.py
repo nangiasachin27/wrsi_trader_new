@@ -34,13 +34,61 @@ def _engine(s) -> Engine:
     return Engine(s, provider, broker, store, cal)
 
 
+def _scan(a, s, d: date) -> None:
+    """Read-only screener: entry suggestions for date d (default: the latest trading day)."""
+    import pandas as pd
+
+    from trader.data.historical import HistoricalProvider
+    from trader.screener import parse_money, print_scan, run_scan
+    if not a.verbose:
+        logging.getLogger().setLevel(logging.WARNING)        # the scan's own EOD log is noisy
+    cal = TradingCalendar({date.fromisoformat(h) for h in s.holidays})
+    if not a.date:
+        while not cal.is_trading_day(d):
+            d = date.fromordinal(d.toordinal() - 1)
+    elif not a.force and not cal.is_trading_day(d):
+        raise SystemExit(f"{d} is not a trading day (use --force to scan it anyway)")
+    enabled = sorted(n for n, c in s.strategies.items() if c["enabled"])
+    if not enabled:
+        raise SystemExit("no strategy enabled - enable one in config/strategies/*.json or pass --strategy")
+    if a.source == "live":
+        provider = UpstoxProvider(s.system["data"], s.system["timezone"], s.universe["instruments"],
+                                  ROOT / s.system["paths"]["cache_dir"])
+    else:
+        data = load_csv_dir(a.data_dir or ROOT / s.system["paths"]["cache_dir"])
+        syms = {x for n in enabled for x in s.universe["lists"][s.strategies[n]["universe"]]}
+        have = [x for x in syms if x in data]
+        fresh = [x for x in have if data[x].index[-1].date() >= d]
+        print(f"data_cache: {len(fresh)}/{len(syms)} scanned symbols have a bar for {d}")
+        if len(fresh) < 0.9 * max(len(syms), 1):
+            print(f"WARNING: data_cache looks stale for {d} - run: python scripts/fetch_history.py "
+                  f"(or use --source live). Stocks without a {d} bar cannot signal.")
+        for lst in {s.strategies[n]["universe"] for n in enabled}:      # no per-symbol "no data" noise
+            s.universe["lists"][lst] = [x for x in s.universe["lists"][lst] if x in data]
+        provider = HistoricalProvider(data)
+    try:
+        capital = parse_money(a.capital) if a.capital else float(s.risk["capital"]["base_capital"])
+    except ValueError as e:
+        raise SystemExit(f"--capital: {e}")
+    cands, filt = run_scan(s, provider, cal, d, capital=capital)
+    pt = s.risk["per_trade"]
+    print_scan(d, cands, filt, enabled, capital, wide=a.wide,
+               risk_pct=pt["risk_pct_of_base"], max_pos_pct=pt["max_position_pct_of_base"])
+    if a.csv:
+        cands.drop(columns=["exit_rules"], errors="ignore").to_csv(a.csv, index=False)
+        fpath = str(Path(a.csv).with_name(Path(a.csv).stem + "_filtered.csv"))
+        (filt if not filt.empty else pd.DataFrame(columns=["symbol", "strategy", "blocked_by", "reason"])
+         ).to_csv(fpath, index=False)
+        print(f"\nsaved {a.csv} and {fpath}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="trader")
-    ap.add_argument("cmd", choices=["eod", "open", "backtest", "status", "montecarlo"])
+    ap.add_argument("cmd", choices=["eod", "open", "backtest", "status", "montecarlo", "scan"])
     ap.add_argument("--date", help="YYYY-MM-DD (default: today in configured timezone)")
     ap.add_argument("--start"), ap.add_argument("--end")
     ap.add_argument("--data-dir", help="CSV dir for backtest (default: cache_dir)")
-    ap.add_argument("--strategy", help="backtest/eod/open: comma-separated strategy name(s) to run in "
+    ap.add_argument("--strategy", help="backtest/eod/open/scan: comma-separated strategy name(s) to run in "
                                        "ISOLATION, overriding every strategy config's own 'enabled' flag for "
                                        "this run only (nothing is written back to the json files). Use this to "
                                        "backtest each new swing strategy separately and compare, e.g. "
@@ -52,6 +100,13 @@ def main() -> None:
                                     "run the same date range more than once (e.g. comparing strategies in "
                                     "isolation) - without it, a second run silently overwrites the first.")
     ap.add_argument("--force", action="store_true", help="run even on a non-trading day")
+    ap.add_argument("--source", choices=["cache", "live"], default="cache",
+                    help="scan: price data from data_cache (default; run scripts/fetch_history.py first) "
+                         "or fetched live through Upstox (needs UPSTOX_ACCESS_TOKEN)")
+    ap.add_argument("--csv", help="scan: also save the candidates here (blocked signals go to <name>_filtered.csv)")
+    ap.add_argument("--wide", action="store_true", help="scan: do not truncate long text columns")
+    ap.add_argument("--capital", help="scan: size suggestions for this much money, e.g. 500000, 5L, 2.5cr "
+                                      "(default: capital.base_capital in risk_config.json)")
     ap.add_argument("--allow-stale", action="store_true",
                     help="eod/open: skip the token preflight and the data-health check (manual recovery "
                          "only - a run on stale data marks nothing and checks no stops)")
@@ -88,6 +143,10 @@ def main() -> None:
     logging.basicConfig(level=level, format="%(asctime)s %(levelname)s %(message)s")
     today = datetime.now(ZoneInfo(s.system["timezone"])).date()
     d = date.fromisoformat(a.date) if a.date else today
+
+    if a.cmd == "scan":
+        _scan(a, s, d)
+        return
 
     if a.cmd == "backtest":
         if not a.start or not a.end:

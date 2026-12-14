@@ -60,6 +60,30 @@ class Strategy(ABC):
     @abstractmethod
     def stop_level(self, ctx: SymbolContext, pos: Position) -> float | None: ...
 
+    def describe_entry(self, sig: Signal) -> str:
+        """One line for the screener: how the entry is executed."""
+        return "buy at next open"
+
+    def describe_exit(self) -> str:
+        """One line for the screener: how the position is exited (from this strategy's config)."""
+        return "see this strategy's exit rules in config/CONFIG_HELP.md"
+
+    def exit_plan(self, sig: Signal) -> tuple[str, float | None]:
+        """For the screener's candidate table: (short exit mechanism, fixed target price or None
+        when the strategy has no target and only trails/stops)."""
+        return self.describe_exit(), None
+
+    def min_entry_price(self, sig: Signal) -> float | None:
+        """For the screener: the lowest price this signal can be filled at, when the strategy
+        refuses opens below some level (e.g. 'only if it opens above the alert high'); None =
+        any open, so the screener sizes at the signal close."""
+        return None
+
+    def prepare(self, asof: date, provider, symbols: list[str]) -> None:
+        """Optional, called once per EOD before this strategy's scan with the symbols it is about
+        to scan (already limited to that day's index members when the point-in-time universe is
+        on) - for strategies that need a cross-sectional view, e.g. a liquidity rank."""
+
     def validate_open(self, order: PendingOrder, open_px: float, prev_close: float) -> tuple[bool, str]:
         return True, "ok"
 
@@ -107,6 +131,9 @@ def build_strategy(name: str, cfg: dict) -> Strategy:
     import trader.strategies.sr_reversal         # noqa: F401
     import trader.strategies.inside_bar_breakout # noqa: F401
     import trader.strategies.new_high_momentum   # noqa: F401
+    import trader.strategies.oversold_snapback   # noqa: F401
+    import trader.strategies.sr_price_action     # noqa: F401  (sr_bounce_breakout, sr_cip_retest)
+    import trader.strategies.gfs                 # noqa: F401  (gfs, gfs_cip, agfs)
     if name not in REGISTRY:
         raise KeyError(f"No strategy class registered for config '{name}'. Known: {list(REGISTRY)}")
     return REGISTRY[name](cfg)

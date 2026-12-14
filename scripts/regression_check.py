@@ -34,10 +34,13 @@ REFERENCE = ["candlestick.enabled=true", "sentiment.enabled=false"]
 
 
 def apply(settings, spec: str) -> None:
-    """filter_or_strategy.key=value, value parsed as JSON (true/false/numbers/"strings").
+    """filter_or_strategy.key=value, value parsed as JSON (true/false/numbers/"strings"); [a|b] is a
+    list of strings and key+=item appends to a list.
     Dotted keys reach into nested config dicts (2026-11-15), e.g.
     --set sr_reversal.entry.proximity_pct=1.5 sets strategies["sr_reversal"]["entry"]["proximity_pct"]."""
     path, raw = spec.split("=", 1)
+    append = path.endswith("+")                     # key+=item appends to a list (2026-12-02), e.g.
+    path = path.rstrip("+")                         # pullback_ma.exclude_filters+=sector_regime
     name, key = path.split(".", 1)
     if name == "risk":                      # config/risk_config.json, e.g. risk.per_trade.risk_pct_of_base=1.0
         target = settings.risk
@@ -51,12 +54,21 @@ def apply(settings, spec: str) -> None:
         val = json.loads(raw)
     except json.JSONDecodeError:
         val = raw
+        if raw.startswith("[") and raw.endswith("]"):   # [a|b|c] = list of strings (PowerShell strips
+            val = [x.strip() for x in raw[1:-1].split("|") if x.strip()]   # the quotes JSON would need)
     *parents, leaf = key.split(".")
     for k in parents:
         target = target.setdefault(k, {})
         if not isinstance(target, dict):
             raise SystemExit(f"--set {spec}: {name}.{k} is not a dict")
-    target[leaf] = val
+    if append:
+        cur = list(target.get(leaf) or [])
+        for x in (val if isinstance(val, list) else [val]):
+            if x not in cur:
+                cur.append(x)
+        target[leaf] = cur
+    else:
+        target[leaf] = val
 
 
 def save_equity_plot(eq, data: dict, benchmark: str, out: Path, title: str,
@@ -155,6 +167,11 @@ def main() -> None:
     for k, v in summarize(eq, trades, s.risk["capital"]["base_capital"]).items():
         print(f"  {k:18s}: {v}")
     print(f"  closed P&L (sum)  : {tl['pnl'].sum():,.0f}" if not tl.empty else "  no closed trades")
+    from trader.portfolio.sleeve import summary as sleeve_summary
+    from trader.portfolio.state import StateStore
+    sl = sleeve_summary(StateStore(out).load_portfolio(0.0))
+    if sl:
+        print("  cash sleeve       : " + ", ".join(f"{k} {v:,}" for k, v in sl.items()))
     if not tl.empty:
         g = tl.groupby("strategy")["pnl"]
         per = (g.agg(trades="count", net="sum")
