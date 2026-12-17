@@ -14,6 +14,8 @@
   ],
   "market_regime_tag": "ANY",
   "universe": "default",
+  "execution": {"mode": "intraday", "hard_stop": false, "same_bar_stop": "ignore"},
+  "_execution": "2026-12-14: intraday = the engine fills the buy-stop on its trigger session from the daily OHLC (paper/backtest only). hard_stop false + same_bar_stop ignore = the stop stays close-based (a close below it exits at the next open), as in every earlier gfs backtest.",
   "entry": {
     "min_bars": 250,
     "rsi_period": 14,
@@ -42,6 +44,8 @@
     "rr_mode": "target",
     "_rr_mode": "2026-12-13 (user): target = never skip for R:R; if the swing high is closer than min_rr x risk (alert day or actual open), target 1 = fill + min_rr x risk. filter = skip/cancel when short of min_rr (the 2026-12-11 rule).",
     "open_above_alert_high": true,
+    "entry_mode": "buy_stop",
+    "_entry_mode": "2026-12-14 (user, rule 2): buy_stop = a buy-stop at the alert candle's high for the next session only - filled when the price trades above it (at the open if it opens above), otherwise cancelled; needs execution.mode intraday. open_above = the 2026-12-09 rule: buy at the next open only if it opens above the alert high (open_above_alert_high).",
     "swing_k": 2,
     "swing_lookback": 20,
     "max_stop_pct": 10.0,

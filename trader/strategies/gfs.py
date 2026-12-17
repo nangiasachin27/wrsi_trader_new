@@ -17,8 +17,13 @@ Alert candle (entry.alert_mode): "patterns" = one of entry.patterns (the origina
 "up_close" (2026-12-12, user) = any candle closing above the previous close - green or red; a
 green one (close > open) gets entry.green_rank_bonus added to its ranking score so it is taken
 ahead of red up-closes when slots are short.
-Entry (all three): buy at the next open, only if it opens above the alert candle's high
-(entry.open_above_alert_high, default true; otherwise the order is cancelled).
+Entry (all three): entry.entry_mode "buy_stop" (2026-12-14, user's rule 2; needs execution.mode
+"intraday"): a buy-stop at the alert candle's high for the next session only - filled when the
+price trades above it, at the trigger, or at the open if it gapped above; not triggered = cancelled.
+The engine evaluates it on the trigger session (entry_signal = yesterday's setup_signal + today's
+high above the alert high); the screener lists today's setups (setup_signal) as tomorrow's buy-stops.
+"open_above" (the 2026-12-09 rule): buy at the next open, only if it opens above the alert candle's
+high (entry.open_above_alert_high).
 Initial stop: the lower of the alert candle's low and the last confirmed swing low (fractal,
 `swing_k` bars each side, within `swing_lookback` sessions). Skipped when the stop is more than
 `max_stop_pct` below the alert close.
@@ -85,9 +90,23 @@ class _GFSBase(Strategy):
     need_cip: bool = False
 
     # ---- entry ----------------------------------------------------------------------------
+    def _buy_stop(self) -> bool:
+        """entry.entry_mode "buy_stop" (2026-12-14, user's rule 2): a buy-stop resting at the alert
+        candle's high on the next session - filled when the price trades above it (at the open if
+        it opens above). Needs execution.mode "intraday" so the engine fills it on that session's
+        OHLC; with any other execution mode the strategy falls back to "open above the alert high"."""
+        return self.cfg["entry"].get("entry_mode", "open_above") == "buy_stop"
+
+    def entry_fill_price(self, sig: Signal, bar: pd.Series) -> float:
+        """Intraday mode: the buy-stop fill on the trigger session - the trigger, or the open when
+        the session gapped above it."""
+        return max(float(bar["open"]), float(sig.meta["trigger"]))
+
     def validate_open(self, order: PendingOrder, open_px: float, prev_close: float) -> tuple[bool, str]:
         ah = order.meta.get("alert_high")
-        if self.cfg["entry"].get("open_above_alert_high", True) and ah is not None and not open_px > float(ah):
+        if self._buy_stop() and self.intraday:
+            pass                        # open_px is the buy-stop fill, already >= the alert high
+        elif self.cfg["entry"].get("open_above_alert_high", True) and ah is not None and not open_px > float(ah):
             return False, f"opened {open_px:.2f}, not above the alert candle's high {float(ah):.2f} - cancelled"
         t = order.meta.get("target")
         min_rr = float(self.cfg["entry"].get("min_rr") or 0)
@@ -139,6 +158,30 @@ class _GFSBase(Strategy):
         return float(v) if v == v else None
 
     def entry_signal(self, ctx: SymbolContext) -> Signal | None:
+        if not (self._buy_stop() and self.intraday):
+            return self.setup_signal(ctx)
+        # buy-stop mode, run by the engine on the TRIGGER session: the alert candle is yesterday;
+        # today's high must trade above its high (the fill price is entry_fill_price)
+        d = ctx.daily
+        if len(d) < 3:
+            return None
+        prev_day = d.index[-2].date()
+        sig = self.setup_signal(SymbolContext(ctx.symbol, d.iloc[:-1], prev_day, ctx.calendar))
+        if sig is None:
+            return None
+        trig = float(sig.meta["alert_high"])
+        bar = d.iloc[-1]
+        if not float(bar["high"]) > trig:
+            return None
+        sig.meta["trigger"] = trig
+        fill = max(float(bar["open"]), trig)
+        sig.reason += (f"; buy-stop {trig:.2f} triggered {ctx.asof} "
+                       f"({'gapped above, filled at the open' if float(bar['open']) > trig else 'filled at the trigger'}"
+                       f" {fill:.2f})")
+        return sig
+
+    def setup_signal(self, ctx: SymbolContext) -> Signal | None:
+        """The alert-day setup: all GFS rules on ctx.asof's candle (the screener's view)."""
         c = self.cfg["entry"]
         d = ctx.daily
         if len(d) < c["min_bars"]:
@@ -238,7 +281,9 @@ class _GFSBase(Strategy):
             why += f"; CIP retest of {cip.zone_low:.2f}-{cip.zone_high:.2f} (broken {cip.breakout_date})"
         stop_src = "swing low" if sw_lo and sw_lo[1] < lo else "alert low"
         why += f"; stop {stop:.2f} ({stop_src}){rr_txt}"
-        if self.cfg["entry"].get("open_above_alert_high", True):
+        if self._buy_stop():
+            why += f"; buy-stop at {hi:.2f} for the next session"
+        elif self.cfg["entry"].get("open_above_alert_high", True):
             why += f"; buy only if it opens above {hi:.2f}"
         pm = {"phase": phase, "alert_high": hi, "alert_low": lo, "target": target,
               "target_kind": target_kind, "rsi_target": x.get("rsi_target")}
@@ -353,6 +398,9 @@ class _GFSBase(Strategy):
                 extra = f"; target 1 = {ck:g}R from the fill (then {rr:g}R)"
             else:
                 extra = f"; target 1 = {rr:g}R from the fill"
+        if ah and self._buy_stop():
+            return (f"buy-stop at {ah:.2f} (alert high) for the next session only: buy when the price trades "
+                    f"above it (at the open if it opens above); not triggered = cancelled{extra}")
         if ah and self.cfg["entry"].get("open_above_alert_high", True):
             return f"buy at next open ONLY if it opens above {ah:.2f} (alert high){extra}"
         return "buy at next open" + extra
@@ -370,7 +418,8 @@ class _GFSBase(Strategy):
 
     def min_entry_price(self, sig: Signal) -> float | None:
         ah = sig.meta.get("alert_high")
-        return float(ah) if ah and self.cfg["entry"].get("open_above_alert_high", True) else None
+        return float(ah) if ah and (self._buy_stop() or self.cfg["entry"].get("open_above_alert_high", True)) \
+            else None
 
     def exit_plan(self, sig: Signal) -> tuple[str, float | None]:
         """Per-candidate exit text + the target 1 price shown in the screener."""

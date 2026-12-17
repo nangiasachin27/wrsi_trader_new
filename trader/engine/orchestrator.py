@@ -463,7 +463,10 @@ class Engine:
         fill the raised stop applies from the next session. Returns "EXIT", "TRIM" or None."""
         bar = ctx.daily.iloc[-1]
         o, h, lo = float(bar["open"]), float(bar["high"]), float(bar["low"])
-        if pos.stop and lo <= pos.stop + 1e-9:
+        # execution.hard_stop false (2026-12-14, gfs family): buy-stop entries, but the stop stays
+        # close-based - left to the strategy's own exit_signal at the close
+        hard = strat.cfg.get("execution", {}).get("hard_stop", True)
+        if hard and pos.stop and lo <= pos.stop + 1e-9:
             px = min(o, pos.stop)
             how = "gap below stop, filled at open" if o < pos.stop else "filled at stop"
             self._close_position(pf, pos.symbol, pos.strategy, px, asof,

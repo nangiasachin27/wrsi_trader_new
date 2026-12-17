@@ -62,6 +62,14 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
     if strategies:
         for name, cfg in s.strategies.items():
             cfg["enabled"] = name in strategies
+    # A buy-stop strategy (gfs family, entry_mode buy_stop + execution intraday) is filled by the
+    # engine on its TRIGGER session; the screener instead lists TODAY's setups as buy-stops for the
+    # next session, so it scans those strategies in next-open mode (their setup_signal).
+    from trader.strategies.base import build_strategy as _bs
+    for name, cfg in s.strategies.items():
+        if cfg.get("enabled") and (cfg.get("execution") or {}).get("mode") == "intraday" \
+                and hasattr(_bs(name, cfg), "setup_signal"):
+            cfg["execution"] = {**cfg["execution"], "mode": "next_open"}
     s.risk["portfolio"]["max_positions"] = 100_000          # every candidate gets a "slot"
     s.risk["portfolio"]["cash_sleeve"] = {"enabled": False}
     s.system.setdefault("universe_history", {})["enabled"] = False   # scan today's list

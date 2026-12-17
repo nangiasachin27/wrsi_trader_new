@@ -19,7 +19,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _cfg(name, **entry):
+    """Strategy config for tests. Unless a test asks for entry_mode="buy_stop", the setup tests
+    run the strategy in next-open mode (the alert day's own rules), independent of the config's
+    execution mode."""
     c = json.loads((ROOT / f"config/strategies/{name}.json").read_text())
+    c["entry"].setdefault("entry_mode", "open_above")
+    if entry.get("entry_mode") != "buy_stop":
+        c["entry"]["entry_mode"] = "open_above"
+        c["execution"] = {"mode": "next_open"}
+    else:
+        c["execution"] = {"mode": "intraday", "hard_stop": False, "same_bar_stop": "ignore"}
     c["entry"].update(entry)
     return c
 
@@ -80,7 +89,8 @@ def test_gfs_entry_stop_target(monkeypatch):
 ])
 def test_gfs_rejects(monkeypatch, tail, weekly, monthly):
     _inject(monkeypatch, tail, weekly, monthly)
-    assert build_strategy("gfs", _cfg("gfs")).entry_signal(_ctx(_df(_base() + ALERT))) is None
+    # band pinned to 37-44 (the values these cases were written for), independent of gfs.json
+    assert build_strategy("gfs", _cfg("gfs", below=3.0, above=4.0)).entry_signal(_ctx(_df(_base() + ALERT))) is None
 
 
 def test_needs_alert_candle_and_stop_cap(monkeypatch):
@@ -248,7 +258,7 @@ def test_min_rr_rechecked_at_the_open():
 def test_rr_target_exit_text(monkeypatch):
     _inject(monkeypatch, [50.0, 52.0])
     df = _df(_base() + [(110.0, 112.5, 109.0, 109.6), (109.8, 110.2, 109.3, 109.5)])
-    s = build_strategy("agfs", _cfg("agfs"))
+    s = build_strategy("agfs", _cfg("agfs", min_rr=3.0))
     pos = _pos(df, len(df) - 5, 100.0, target=112.0, rsi_target=None, target_kind="rr")
     sig = s.exit_signal(_ctx(df.iloc[:-1]), pos)
     assert sig is not None and "3R target 112.00" in sig.reason
@@ -360,3 +370,41 @@ def test_min_entry_price_is_the_alert_high():
     sig = type("S", (), {"meta": {"alert_high": 111.0}})()
     assert build_strategy("gfs", _cfg("gfs")).min_entry_price(sig) == 111.0
     assert build_strategy("gfs", _cfg("gfs", open_above_alert_high=False)).min_entry_price(sig) is None
+
+
+
+# ---- buy-stop entry (entry_mode "buy_stop", 2026-12-14) ----------------------------------------------
+
+def _bs_df(trigger_bar):
+    return _df(_base() + ALERT + [trigger_bar])          # ALERT[-1] = alert candle, high 111.0
+
+
+def test_buy_stop_triggers_above_the_alert_high(monkeypatch):
+    _inject(monkeypatch, [43.0, 39.5, 41.0])            # setup RSI as of the alert day
+    s = build_strategy("gfs", _cfg("gfs", entry_mode="buy_stop", min_rr=0))
+    assert s.intraday
+    sig = s.entry_signal(_ctx(_bs_df((110.5, 112.0, 110.0, 111.5))))      # opens below, trades to 112
+    assert sig is not None and sig.meta["trigger"] == 111.0
+    assert s.entry_fill_price(sig, pd.Series({"open": 110.5})) == 111.0
+    assert s.entry_fill_price(sig, pd.Series({"open": 111.8})) == 111.8   # gap above: the open
+    assert s.entry_signal(_ctx(_bs_df((110.5, 110.9, 109.0, 110.0)))) is None   # never above 111
+
+
+def test_buy_stop_skips_the_open_above_check():
+    s = build_strategy("gfs", _cfg("gfs", entry_mode="buy_stop", min_rr=0))
+    o = PendingOrder("AAA", "gfs", "ENTRY", "2024-01-01", "2024-01-02", "x", stop=105.0,
+                     meta={"alert_high": 111.0, "trigger": 111.0})
+    assert s.validate_open(o, 111.0, 110.0)[0]                            # fill AT the trigger is fine
+
+
+def test_buy_stop_screener_text_and_min_entry():
+    s = build_strategy("agfs", _cfg("agfs", entry_mode="buy_stop", min_rr=0))
+    sig = type("S", (), {"meta": {"alert_high": 111.0}, "stop": 105.0})()
+    assert "buy-stop at 111.00" in s.describe_entry(sig) and s.min_entry_price(sig) == 111.0
+
+
+def test_configs_use_buy_stop_with_close_based_stops():
+    for n in ("gfs", "gfs_cip", "agfs"):
+        c = json.loads((ROOT / f"config/strategies/{n}.json").read_text())
+        assert c["entry"]["entry_mode"] == "buy_stop"
+        assert c["execution"] == {"mode": "intraday", "hard_stop": False, "same_bar_stop": "ignore"}
