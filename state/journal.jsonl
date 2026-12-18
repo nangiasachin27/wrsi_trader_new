@@ -455,3 +455,16 @@
 {"date": "2026-12-17", "symbol": "APARINDS", "event": "ENTRY_SKIPPED", "strategy": "breakout_trend", "why": "no free slot: ranked #53 of 53 (score 0.152, wRSI 0.0); 14 slot(s) went to: DRREDDY[pullback_ma](score 1, wRSI 0.0), THELEELA[new_high_momentum](score 0.998, wRSI 0.0), GLENMARK[new_high_momentum](score 0.98, wRSI 0.0), ATHERENERG[new_high_momentum](score 0.974, wRSI 0.0), PVRINOX[new_high_momentum](score 0.97, wRSI 0.0), CAMS[pullback_ma](score 0.95, wRSI 0.0), HDFCAMC[pullback_ma](score 0.95, wRSI 0.0), RBLBANK[pullback_ma](score 0.95, wRSI 0.0), BLS[breakout_trend](score 0.938, wRSI 0.0), DLF[pullback_ma](score 0.9, wRSI 0.0), PHOENIXLTD[pullback_ma](score 0.9, wRSI 0.0), SIGNATURE[pullback_ma](score 0.9, wRSI 0.0), SYNGENE[breakout_trend](score 0.896, wRSI 0.0), HONASA[breakout_trend](score 0.882, wRSI 0.0)"}
 {"date": "2026-12-17", "event": "DATA_HEALTH", "symbols": 500, "fresh": 499, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-17", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 54.1% above SMA50 (smoothed 56.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-17", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 54.1% above SMA50 (smoothed 56.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-18", "symbol": "GLENMARK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "ATHERENERG", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "PVRINOX", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "CAMS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "HDFCAMC", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "RBLBANK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "BLS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "DLF", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "PHOENIXLTD", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "SIGNATURE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "SYNGENE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-18", "symbol": "HONASA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}

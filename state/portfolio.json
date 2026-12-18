@@ -1,5 +1,5 @@
 {
-  "cash": 551.5,
+  "cash": 1124.68,
   "trades": [
     {
       "date": "2026-11-16",
@@ -162,6 +162,75 @@
       "fees": 70.29,
       "stop": 325.28,
       "reason": "pullback to SMA20 333.74 rejected by bullish_engulfing, close 335.65 back above it, trend SMA50 intact"
+    },
+    {
+      "date": "2026-12-18",
+      "symbol": "GESHIP",
+      "strategy": "breakout_trend",
+      "side": "SELL",
+      "qty": 95,
+      "price": 1547.75,
+      "fees": 191.3,
+      "avg_cost": 1527.63,
+      "pnl": 1524.35,
+      "adds": 0,
+      "reason": "close 1536.70 <= chandelier trail 1536.82 (highest close since entry - 3.0x ATR14)",
+      "entry_date": "2026-11-16",
+      "holding_days": 32
+    },
+    {
+      "date": "2026-12-18",
+      "symbol": "FEDERALBNK",
+      "strategy": "weekly_rsi_sma20",
+      "side": "SELL",
+      "qty": 395,
+      "price": 347.65,
+      "fees": 181.24,
+      "avg_cost": 362.36,
+      "pnl": -6185.08,
+      "adds": 0,
+      "reason": "weekly wick 339.95 <= weekly SMA20 345.85 (week ending 2026-12-11)",
+      "entry_date": "2026-11-16",
+      "holding_days": 32
+    },
+    {
+      "date": "2026-12-18",
+      "symbol": "GICRE",
+      "strategy": "pullback_ma",
+      "side": "SELL",
+      "qty": 117,
+      "price": 327.72,
+      "fees": 78.67,
+      "avg_cost": 336.39,
+      "pnl": -1163.35,
+      "adds": 0,
+      "reason": "close 328.05 <= SMA50 330.25 (market structure change)",
+      "entry_date": "2026-11-30",
+      "holding_days": 18
+    },
+    {
+      "date": "2026-12-18",
+      "symbol": "DRREDDY",
+      "strategy": "pullback_ma",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 147,
+      "price": 1394.39,
+      "fees": 266.75,
+      "stop": 1362.73,
+      "reason": "pullback to SMA20 1393.86 rejected by bullish_engulfing, close 1395.10 back above it, trend SMA50 intact"
+    },
+    {
+      "date": "2026-12-18",
+      "symbol": "THELEELA",
+      "strategy": "new_high_momentum",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 148,
+      "price": 785.63,
+      "fees": 161.53,
+      "stop": 730.95,
+      "reason": "close 782.75 is a 50-bar high, above trend SMA50 665.20, on confirming volume"
     }
   ],
   "positions": {
@@ -260,44 +329,6 @@
         "initial_stop": 622.5278371338919
       }
     },
-    "GESHIP": {
-      "symbol": "GESHIP",
-      "strategy": "breakout_trend",
-      "lots": [
-        {
-          "qty": 95,
-          "price": 1527.63,
-          "date": "2026-11-16"
-        }
-      ],
-      "stop": 1536.818310371019,
-      "last_price": 1536.7,
-      "fees_paid": 195.75,
-      "adds": 0,
-      "opened": "2026-11-16",
-      "meta": {
-        "initial_stop": 1443.6485029782777
-      }
-    },
-    "FEDERALBNK": {
-      "symbol": "FEDERALBNK",
-      "strategy": "weekly_rsi_sma20",
-      "lots": [
-        {
-          "qty": 395,
-          "price": 362.36,
-          "date": "2026-11-16"
-        }
-      ],
-      "stop": 345.8525,
-      "last_price": 346.0,
-      "fees_paid": 193.39,
-      "adds": 0,
-      "opened": "2026-11-16",
-      "meta": {
-        "initial_stop": 342.115
-      }
-    },
     "BEML": {
       "symbol": "BEML",
       "strategy": "breakout_trend",
@@ -317,23 +348,42 @@
         "initial_stop": 2111.995567315654
       }
     },
-    "GICRE": {
-      "symbol": "GICRE",
+    "DRREDDY": {
+      "symbol": "DRREDDY",
       "strategy": "pullback_ma",
       "lots": [
         {
-          "qty": 117,
-          "price": 336.39,
-          "date": "2026-11-30"
+          "qty": 147,
+          "price": 1394.39,
+          "date": "2026-12-18"
         }
       ],
-      "stop": 330.25,
-      "last_price": 328.05,
-      "fees_paid": 70.29,
+      "stop": 1362.7261214917717,
+      "last_price": 1394.39,
+      "fees_paid": 266.75,
       "adds": 0,
-      "opened": "2026-11-30",
+      "opened": "2026-12-18",
       "meta": {
-        "initial_stop": 325.27729410397916
+        "initial_stop": 1362.7261214917717
+      }
+    },
+    "THELEELA": {
+      "symbol": "THELEELA",
+      "strategy": "new_high_momentum",
+      "lots": [
+        {
+          "qty": 148,
+          "price": 785.63,
+          "date": "2026-12-18"
+        }
+      ],
+      "stop": 730.9518436809384,
+      "last_price": 785.63,
+      "fees_paid": 161.53,
+      "adds": 0,
+      "opened": "2026-12-18",
+      "meta": {
+        "initial_stop": 730.9518436809384
       }
     }
   }
