@@ -544,3 +544,16 @@
 {"date": "2026-12-18", "symbol": "HINDZINC", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #80 of 80 (score 0.05, wRSI 0.0); 12 slot(s) went to: RAINBOW[pullback_ma](score 1, wRSI 0.0), WOCKPHARMA[pullback_ma](score 1, wRSI 0.0), ATHERENERG[new_high_momentum](score 0.978, wRSI 0.0), CPPLUS[breakout_trend](score 0.974, wRSI 0.0), BSE[breakout_trend](score 0.972, wRSI 0.0), BANKBARODA[breakout_trend](score 0.96, wRSI 0.0), GROWW[new_high_momentum](score 0.954, wRSI 0.0), BLS[new_high_momentum](score 0.952, wRSI 0.0), INDIANB[pullback_ma](score 0.95, wRSI 0.0), LICI[pullback_ma](score 0.95, wRSI 0.0), BOSCHLTD[new_high_momentum](score 0.936, wRSI 0.0), KALYANKJIL[new_high_momentum](score 0.93, wRSI 0.0)"}
 {"date": "2026-12-18", "event": "DATA_HEALTH", "symbols": 500, "fresh": 499, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-18", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 54.5% above SMA50 (smoothed 55.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-20", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 54.5% above SMA50 (smoothed 55.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-21", "symbol": "RAINBOW", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "WOCKPHARMA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "ATHERENERG", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "CPPLUS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "BSE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "BANKBARODA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "GROWW", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "BLS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "INDIANB", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "LICI", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "BOSCHLTD", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-21", "symbol": "KALYANKJIL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
