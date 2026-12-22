@@ -387,6 +387,8 @@ big green candle's low and exit when a red candle touches SMA9. Close below the 
 | `exit.target_lookback` | sessions | `60` | Where to look for the previous swing high above the alert high (fixed at entry; the order is cancelled if the next open is already at/above it). |
 | `exit.big_body_pct` / `big_body_atr` | % / ATR | `60` / `1.0` | "Big green candle" for the trailing stop: body ≥ this % of range and ≥ this × ATR14. |
 | `exit.sma_period` | integer | `9` | Phase 2 only: exit when a red candle's low touches this SMA. |
+| `exit.sma_switch_r` / `sma_period_after` | R / integer | `3.0` / `20` | 2026-12-17, option D. Once the highest high since entry reaches entry + this × initial risk, the phase-2 SMA exit uses `sma_period_after` instead of `sma_period` for the rest of the trade (sticky). 0 = always `sma_period`. |
+| `exit.target1_exit` | `"bearish"` / `"not_bullish"` | `"bearish"` (code default `"not_bullish"`) | 2026-12-17. What the bar that reaches target 1 must show to exit. `"bearish"`: exit only on a bearish candlestick pattern; a bullish or neutral bar switches to trailing. `"not_bullish"`: the old rule, exit unless the bar is a bullish pattern. The 1R checkpoint at a new high is unchanged. |
 | `exit.ath_checkpoint_r` | R | `1.0` | 2026-12-13, option B. With `min_rr` on and no swing high above (a new high): target 1 is a checkpoint at fill + this × risk. Bullish candle there → trail; otherwise the stop moves to the entry price and the trade holds for the `min_rr` target (2R), where the usual target-1 rule applies. The screener shows this 1R level as target 1. 0 = off. |
 
 ---

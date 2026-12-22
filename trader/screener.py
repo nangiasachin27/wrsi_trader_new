@@ -30,6 +30,51 @@ from trader.core.models import Signal
 from trader.engine.orchestrator import Engine
 from trader.portfolio.state import StateStore
 from trader.risk.sizing import effective_risk, size_entry
+from trader.data.ath import AthHistory, ath_info
+from trader.strategies.base import SymbolContext
+
+def make_ath_history(settings: Settings):
+    """AthHistory on Upstox (needs UPSTOX_ACCESS_TOKEN); None without a token = cache-only ATH."""
+    try:
+        from trader.core.config import ROOT
+        from trader.data.upstox import UpstoxProvider
+        cache = ROOT / settings.system["paths"]["cache_dir"]
+        up = UpstoxProvider(settings.system["data"], settings.system["timezone"],
+                            settings.universe["instruments"], cache)
+        return AthHistory(up, settings.universe["instruments"], cache / "_ath")
+    except Exception:                                       # noqa: BLE001 - TokenError etc.
+        return None
+
+
+AGE_LOOKBACK = 20          # how many sessions back signal_age looks for the first day of a run
+
+
+def signal_age(strat, sym: str, provider, cal: TradingCalendar, asof: date,
+               lookback: int = AGE_LOOKBACK) -> tuple[int | None, date | None, float | None, bool]:
+    """How long has this setup been passing? Re-runs the strategy's own entry rules (filters are
+    not re-checked) on each earlier session, stepping back one bar at a time until a day where
+    it does NOT fire. Returns (age, first_day, first_close, capped): age 1 = today is the first
+    day the rules pass (a fresh signal); age 3 = it also passed on the two sessions before, so
+    the move may already be under way. capped = still passing `lookback` sessions back."""
+    try:
+        df = provider.get_daily(sym, asof)
+    except Exception:                                       # noqa: BLE001 - informational only
+        return None, None, None, False
+    if df is None or df.empty or df.index[-1].date() != asof:
+        return None, None, None, False
+    age, first = 1, len(df) - 1
+    for k in range(1, lookback + 1):
+        if len(df) - k < 2:
+            break
+        dk = df.iloc[:len(df) - k]
+        try:
+            sig = strat.entry_signal(SymbolContext(sym, dk, dk.index[-1].date(), cal))
+        except Exception:                                   # noqa: BLE001 - too little history etc.
+            sig = None
+        if sig is None:
+            break
+        age, first = age + 1, len(dk) - 1
+    return age, df.index[first].date(), float(df["close"].iloc[first]), age > lookback
 
 
 def parse_money(text: str) -> float:
@@ -52,7 +97,8 @@ def parse_money(text: str) -> float:
 
 def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date,
              strategies: list[str] | None = None,
-             capital: float | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+             capital: float | None = None, age: bool = True, ath: bool = False,
+             ath_pct: float = 2.0, ath_history=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """capital: size the suggestions for a fresh book of this many rupees (default: the config's
     capital.base_capital). Per-trade risk %, position cap %, min notional etc. still come from
     risk_config, so they scale with it."""
@@ -86,6 +132,8 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
             rank = {(c["symbol"], c["strategy"]): (c["rank"], c["score"]) for c in r["candidates"]}
     cap = eng.capital
     base_cash = cap.initial_cash()
+    if ath and ath_history is None:
+        ath_history = make_ath_history(s)
     rows = []
     for o in orders:
         if o.action != "ENTRY":
@@ -105,14 +153,30 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
         mech, target = strat.exit_plan(sig)
         if target and ref > 0 and target <= ref:
             mech += " - NOTE: already at/past the target, would exit at the first EOD after entry"
+        # 2026-12-22: signal age - 1 = first day the rules pass; higher = the same setup has been on
+        # the list for that many sessions and the entry is getting stale
+        ag, first_day, first_close, capped = signal_age(strat, o.symbol, provider, calendar, asof) \
+            if age else (None, None, None, False)
+        athr = {}
+        if ath:
+            try:
+                dfa = provider.get_daily(o.symbol, asof)
+            except Exception:                                   # noqa: BLE001 - informational only
+                dfa = None
+            pre = ath_history.pre_peak(o.symbol, dfa.index[0].date()) \
+                if ath_history is not None and dfa is not None and not dfa.empty else None
+            athr = ath_info(dfa, pre, ath_pct)
         rows.append({"rank": rk, "symbol": o.symbol, "strategy": o.strategy, "score": round(float(sc), 3),
+                     "age": (f"{AGE_LOOKBACK}+" if capped else ag) if ag is not None else None,
+                     "first_seen": first_day.isoformat() if first_day else None,
+                     "run_pct": round((close / first_close - 1) * 100, 2) if first_close and close else None,
                      "signal_close": round(close, 2), "entry_min": round(ref, 2) if emin else None,
                      "stop": round(stop, 2),
                      "risk_pct": round((ref - stop) / ref * 100, 2) if ref > 0 and stop else None,
                      "qty": int(qty), "value": round(qty * ref, 0),
                      "target": round(target, 2) if target else None,
                      "target_pct": round((target - ref) / ref * 100, 2) if target and ref > 0 else None,
-                     "exit_mechanism": mech,
+                     "exit_mechanism": mech, **athr,
                      "entry": strat.describe_entry(sig), "exit_rules": strat.describe_exit(), "why": o.reason})
     cands = pd.DataFrame(rows)
     if not cands.empty:
@@ -143,14 +207,32 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
         if zero:
             print(f"{zero} candidate(s) show qty 0: the trade would be below the minimum trade size "
                   f"(risk_config per_trade.min_notional) or the per-position cap at this capital")
+    if not cands.empty and "age" in cands.columns and cands["age"].notna().any():
+        print("age = sessions the strategy's rules have passed in a row, today included (1 = first day = "
+              "fresh; 2+ = the same setup was already on the list - first_seen is the fresh day, run_pct "
+              "the close's move since then); filters are not re-checked for earlier days")
+    if not cands.empty and "ath" in cands.columns and cands["ath"].notna().any():
+        part = cands[cands["ath"].notna() & ~cands["ath_full"].astype(bool)]
+        print("ath = NEW ATH (today's high is the highest on record) / near ATH (close within the --ath-pct "
+              "of it); from_ath_pct = close vs that high; ath_date = when it was made"
+              + ("" if part.empty else
+                 f". WARNING: {len(part)} candidate(s) checked against the cache only (no UPSTOX_ACCESS_TOKEN "
+                 f"or fetch failed) - their high is only since {part['ath_since'].min()}"))
     print(f"\n{len(cands)} CANDIDATE(S)")
     if cands.empty:
         print("  none")
     else:
-        show = cands[["rank", "symbol", "strategy", "score", "signal_close", "entry_min", "stop", "risk_pct",
-                      "target", "target_pct", "qty", "value", "exit_mechanism"]].copy()
-        opt = ["entry_min", "target", "target_pct"]
+        cols = ["rank", "symbol", "strategy", "score"] + \
+            (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
+            (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
+            ["signal_close", "entry_min", "stop", "risk_pct", "target", "target_pct", "qty", "value",
+             "exit_mechanism"]
+        show = cands[cols].copy()
+        opt = [c for c in ["entry_min", "target", "target_pct", "age", "first_seen", "run_pct",
+                           "ath", "from_ath_pct", "ath_date"] if c in show]
         show[opt] = show[opt].astype(object).where(show[opt].notna(), "-")
+        if "ath" in show:
+            show["ath"] = show["ath"].replace("", "-")
         print(show.to_string(index=False))
         print("\nHOW TO TRADE THEM")
         for st, g in cands.groupby("strategy", sort=False):

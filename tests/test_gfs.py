@@ -136,10 +136,16 @@ def _pos(df, entry_i, stop, **meta):
                     meta={"phase": "target", "target": None, "rsi_target": 60.0, **meta})
 
 
+def _cfg_exit(name, **exit_):
+    c = _cfg(name)
+    c["exit"].update(exit_)
+    return c
+
+
 def test_target1_exits_without_bullish_pattern(monkeypatch):
     _inject(monkeypatch, [55.0, 62.0])
     df = _df(_base() + [(110.0, 110.5, 109.0, 109.6), (109.8, 110.2, 109.3, 109.5)])   # small red: no pattern
-    s = build_strategy("gfs", _cfg("gfs"))
+    s = build_strategy("gfs", _cfg_exit("gfs", target1_exit="not_bullish"))          # the old rule
     pos = _pos(df, len(df) - 5, 100.0)
     sig = s.exit_signal(_ctx(df), pos)
     assert sig is not None and "target 1" in sig.reason and "RSI 62.0" in sig.reason
@@ -157,7 +163,7 @@ def test_target1_with_bullish_pattern_switches_to_trail(monkeypatch):
 def test_swing_high_target(monkeypatch):
     _inject(monkeypatch, [50.0, 52.0])                         # RSI well below 60
     df = _df(_base() + [(110.0, 112.5, 109.0, 109.6), (109.8, 110.2, 109.3, 109.5)])
-    s = build_strategy("agfs", _cfg("agfs"))
+    s = build_strategy("agfs", _cfg_exit("agfs", target1_exit="not_bullish"))
     pos = _pos(df, len(df) - 5, 100.0, target=112.0, rsi_target=None)
     sig = s.exit_signal(_ctx(df.iloc[:-1]), pos)               # bar with high 112.5, red, no pattern
     assert sig is not None and "previous swing high 112.00" in sig.reason
@@ -258,7 +264,9 @@ def test_min_rr_rechecked_at_the_open():
 def test_rr_target_exit_text(monkeypatch):
     _inject(monkeypatch, [50.0, 52.0])
     df = _df(_base() + [(110.0, 112.5, 109.0, 109.6), (109.8, 110.2, 109.3, 109.5)])
-    s = build_strategy("agfs", _cfg("agfs", min_rr=3.0))
+    c = _cfg("agfs", min_rr=3.0)                               # pinned
+    c["exit"]["target1_exit"] = "not_bullish"                  # red bar with no pattern exits (old rule)
+    s = build_strategy("agfs", c)
     pos = _pos(df, len(df) - 5, 100.0, target=112.0, rsi_target=None, target_kind="rr")
     sig = s.exit_signal(_ctx(df.iloc[:-1]), pos)
     assert sig is not None and "3R target 112.00" in sig.reason
@@ -408,3 +416,91 @@ def test_configs_use_buy_stop_with_close_based_stops():
         c = json.loads((ROOT / f"config/strategies/{n}.json").read_text())
         assert c["entry"]["entry_mode"] == "buy_stop"
         assert c["execution"] == {"mode": "intraday", "hard_stop": False, "same_bar_stop": "ignore"}
+
+
+# ---- 2026-12-17: target 1 exits only on a bearish pattern; SMA9 -> SMA20 after 3R ----------------
+def test_configs_use_bearish_target1_and_sma_switch():
+    for n in ("gfs", "gfs_cip", "agfs"):
+        x = _cfg(n)["exit"]
+        assert x["target1_exit"] == "bearish" and x["sma_switch_r"] == 3.0 and x["sma_period_after"] == 20
+
+
+def test_target1_neutral_bar_trails_under_bearish_rule(monkeypatch):
+    _inject(monkeypatch, [55.0, 62.0])
+    df = _df(_base() + [(110.0, 110.5, 109.0, 109.6), (109.8, 110.2, 109.3, 109.5)])   # small red: no pattern
+    s = build_strategy("gfs", _cfg("gfs"))
+    pos = _pos(df, len(df) - 5, 100.0)
+    assert s.exit_signal(_ctx(df), pos) is None
+    assert pos.meta["phase"] == "trail" and "no bearish pattern" in pos.meta["target1_note"]
+
+
+def test_target1_bearish_pattern_exits(monkeypatch):
+    _inject(monkeypatch, [55.0, 62.0])
+    df = _df(_base() + [(109.0, 110.6, 108.8, 110.5), (110.8, 111.0, 108.5, 108.7)])   # bearish engulfing
+    s = build_strategy("gfs", _cfg("gfs"))
+    pos = _pos(df, len(df) - 5, 100.0)
+    sig = s.exit_signal(_ctx(df), pos)
+    assert sig is not None and "target 1" in sig.reason and "bearish_engulfing" in sig.reason
+
+
+def test_target1_bullish_pattern_still_trails_under_bearish_rule(monkeypatch):
+    _inject(monkeypatch, [55.0, 62.0])
+    df = _df(_base() + ALERT)
+    s = build_strategy("gfs", _cfg("gfs"))
+    pos = _pos(df, len(df) - 5, 100.0)
+    assert s.exit_signal(_ctx(df), pos) is None and pos.meta["phase"] == "trail"
+
+
+def _sma_case(high_since_entry):
+    base = _base()
+    entry_i = len(base) - 5
+    rows = base[:-1] + [(base[-1][0], max(base[-1][1], high_since_entry), base[-1][2], base[-1][3])]
+    df = _df(rows)
+    entry = float(df["open"].iloc[entry_i])
+    pos = _pos(df, entry_i, entry - 5.0, phase="trail")       # initial risk 5
+    return df, pos, entry
+
+
+def test_sma9_until_3r_then_sma20_sticky(monkeypatch):
+    _inject(monkeypatch, [55.0, 58.0])
+    s = build_strategy("gfs", _cfg("gfs"))
+    df, pos, entry = _sma_case(0)
+    s.stop_level(_ctx(df), pos)                                 # records initial_stop
+    assert pos.meta["initial_stop"] == pytest.approx(entry - 5.0)
+    assert s._sma_len(_ctx(df), pos) == 9                       # high since entry below 3R
+    df3, pos3, entry3 = _sma_case(entry + 15.0)                 # high reaches exactly 3R
+    s.stop_level(_ctx(df3), pos3)
+    assert s._sma_len(_ctx(df3), pos3) == 20 and "SMA9 -> SMA20" in pos3.meta["sma_switch_note"]
+    assert s._sma_len(_ctx(df3.iloc[:-1]), pos3) == 20          # sticky even if that bar is gone
+
+
+def test_after_3r_red_touching_sma9_but_not_sma20_holds(monkeypatch):
+    _inject(monkeypatch, [55.0, 58.0])
+    base = _base()
+    c0 = base[-1][3]
+    run = []
+    for j in range(12):                                         # steady climb: SMA20 well below SMA9
+        o = c0 + j
+        run.append((o, o + 1.3, o - 0.2, o + 1.0))
+    closes = pd.Series([r[3] for r in base + run])
+    last = float(closes.iloc[-1])
+    trial_close = last - 0.5
+    s9 = float(pd.concat([closes.iloc[-8:], pd.Series([trial_close])]).mean())
+    s20 = float(pd.concat([closes.iloc[-19:], pd.Series([trial_close])]).mean())
+    assert s20 < s9 - 2.0
+    red = (last + 0.2, last + 0.4, s9 - 0.1, trial_close)       # red, low just under SMA9, above SMA20
+    assert red[2] > s20
+    df = _df(base + run + [red])
+    entry_i = len(base)
+    entry = float(df["open"].iloc[entry_i])
+    meta = dict(phase="trail", initial_stop=entry - 2.0)        # risk 2 -> 3R = entry + 6, reached in the run
+    s = build_strategy("gfs", _cfg("gfs"))
+    pos = _pos(df, entry_i, entry - 2.0, **meta)
+    assert s.exit_signal(_ctx(df), pos) is None                 # SMA20 after 3R: holds
+    assert pos.meta["sma_switch"]
+    s_old = build_strategy("gfs", _cfg_exit("gfs", sma_switch_r=0))
+    sig = s_old.exit_signal(_ctx(df), _pos(df, entry_i, entry - 2.0, **meta))
+    assert sig is not None and "SMA9" in sig.reason             # old rule: SMA9 exits
+    pos_lo = _pos(df, entry_i, entry - 20.0, phase="trail", initial_stop=entry - 20.0)   # 3R = +60, not reached
+    sig = s.exit_signal(_ctx(df), pos_lo)
+    assert sig is not None and "SMA9" in sig.reason

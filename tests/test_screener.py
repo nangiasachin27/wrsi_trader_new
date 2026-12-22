@@ -118,3 +118,121 @@ def test_scan_sizes_from_the_minimum_entry(monkeypatch):
     assert r1["entry_min"] == pytest.approx(round(r0["signal_close"] * 1.02, 2), abs=0.02)
     assert r1["risk_pct"] == pytest.approx(round((r1["entry_min"] - r1["stop"]) / r1["entry_min"] * 100, 2), abs=0.02)
     assert r1["risk_pct"] > r0["risk_pct"] and r1["qty"] <= r0["qty"]
+
+
+# ---- 2026-12-22: signal age (how many sessions in a row the setup has passed) -----------------
+class _FiresFrom:
+    """Fake strategy: fires on every day from `start` on (and not before)."""
+    def __init__(self, start, stop=None):
+        self.start, self.stop = pd.Timestamp(start), pd.Timestamp(stop) if stop else None
+
+    def entry_signal(self, ctx):
+        t = ctx.daily.index[-1]
+        return object() if t >= self.start and (self.stop is None or t <= self.stop) else None
+
+
+def test_signal_age_counts_the_run():
+    from trader.screener import signal_age
+    data, idx = _data(n=1)
+    sym = next(iter(data))
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx])
+    prov = HistoricalProvider(data)
+    asof = date(2026, 12, 4)
+    age, first, fclose, capped = signal_age(_FiresFrom("2026-12-04"), sym, prov, cal, asof)
+    assert (age, first, capped) == (1, asof, False)            # first day = fresh
+    age, first, fclose, capped = signal_age(_FiresFrom("2026-12-01"), sym, prov, cal, asof)
+    assert (age, first) == (4, date(2026, 12, 1))              # Mon..Thu: 4 sessions in a row
+    assert fclose == pytest.approx(float(data[sym].loc["2026-12-01", "close"]))
+    age, *_rest, capped = signal_age(_FiresFrom("2025-01-01"), sym, prov, cal, asof, lookback=5)
+    assert age == 6 and capped                                 # still passing at the lookback edge
+
+
+def test_scan_reports_age_columns():
+    data, idx = _data()
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
+    cands = run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4))[0]
+    assert {"age", "first_seen", "run_pct"} <= set(cands.columns)
+    fresh = cands[cands["age"] == 1]
+    assert (fresh["first_seen"] == "2026-12-04").all() and (fresh["run_pct"] == 0).all()
+    off = run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4), age=False)[0]
+    assert off["age"].isna().all()
+
+
+def test_scan_reports_ath_columns(tmp_path):
+    from trader.data.ath import AthHistory
+
+    class _NoOlder:
+        def _fetch(self, key, start, end):
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+    data, idx = _data()
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
+    s = _settings(data)
+    hist = AthHistory(_NoOlder(), {k: f"NSE_EQ|{k}" for k in data}, tmp_path)
+    cands = run_scan(s, HistoricalProvider(data), cal, date(2026, 12, 4), ath=True, ath_history=hist)[0]
+    assert {"ath", "from_ath_pct", "ath_date", "ath_since", "ath_full"} <= set(cands.columns)
+    for r in cands.itertuples():
+        d = data[r.symbol].loc[:"2026-12-04"]
+        assert r.from_ath_pct == pytest.approx(round((d["close"].iloc[-1] / d["high"].max() - 1) * 100, 2))
+        assert (r.ath == "NEW ATH") == (d["high"].iloc[-1] >= d["high"].iloc[:-1].max())
+    assert cands["ath_full"].all()
+    off = run_scan(s, HistoricalProvider(data), cal, date(2026, 12, 4))[0]
+    assert "ath" not in off.columns
+
+
+# ---- 2026-12-22: signal age (how many sessions in a row the setup has passed) -----------------
+class _FiresFrom:
+    """Fake strategy: fires on every day from `start` on (and not before)."""
+    def __init__(self, start, stop=None):
+        self.start, self.stop = pd.Timestamp(start), pd.Timestamp(stop) if stop else None
+
+    def entry_signal(self, ctx):
+        t = ctx.daily.index[-1]
+        return object() if t >= self.start and (self.stop is None or t <= self.stop) else None
+
+
+def test_signal_age_counts_the_run():
+    from trader.screener import signal_age
+    data, idx = _data(n=1)
+    sym = next(iter(data))
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx])
+    prov = HistoricalProvider(data)
+    asof = date(2026, 12, 4)
+    age, first, fclose, capped = signal_age(_FiresFrom("2026-12-04"), sym, prov, cal, asof)
+    assert (age, first, capped) == (1, asof, False)            # first day = fresh
+    age, first, fclose, capped = signal_age(_FiresFrom("2026-12-01"), sym, prov, cal, asof)
+    assert (age, first) == (4, date(2026, 12, 1))              # Mon..Thu: 4 sessions in a row
+    assert fclose == pytest.approx(float(data[sym].loc["2026-12-01", "close"]))
+    age, *_rest, capped = signal_age(_FiresFrom("2025-01-01"), sym, prov, cal, asof, lookback=5)
+    assert age == 6 and capped                                 # still passing at the lookback edge
+
+
+def test_scan_reports_age_columns():
+    data, idx = _data()
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
+    cands = run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4))[0]
+    assert {"age", "first_seen", "run_pct"} <= set(cands.columns)
+    fresh = cands[cands["age"] == 1]
+    assert (fresh["first_seen"] == "2026-12-04").all() and (fresh["run_pct"] == 0).all()
+    off = run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4), age=False)[0]
+    assert off["age"].isna().all()
+
+
+def test_scan_reports_ath_columns(tmp_path):
+    from trader.data.ath import AthHistory
+
+    class _NoOlder:
+        def _fetch(self, key, start, end):
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+    data, idx = _data()
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
+    s = _settings(data)
+    hist = AthHistory(_NoOlder(), {k: f"NSE_EQ|{k}" for k in data}, tmp_path)
+    cands = run_scan(s, HistoricalProvider(data), cal, date(2026, 12, 4), ath=True, ath_history=hist)[0]
+    assert {"ath", "from_ath_pct", "ath_date", "ath_since", "ath_full"} <= set(cands.columns)
+    for r in cands.itertuples():
+        d = data[r.symbol].loc[:"2026-12-04"]
+        assert r.from_ath_pct == pytest.approx(round((d["close"].iloc[-1] / d["high"].max() - 1) * 100, 2))
+        assert (r.ath == "NEW ATH") == (d["high"].iloc[-1] >= d["high"].iloc[:-1].max())
+    assert cands["ath_full"].all()
+    off = run_scan(s, HistoricalProvider(data), cal, date(2026, 12, 4))[0]
+    assert "ath" not in off.columns

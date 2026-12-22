@@ -70,7 +70,16 @@ def _scan(a, s, d: date) -> None:
         capital = parse_money(a.capital) if a.capital else float(s.risk["capital"]["base_capital"])
     except ValueError as e:
         raise SystemExit(f"--capital: {e}")
-    cands, filt = run_scan(s, provider, cal, d, capital=capital)
+    cands, filt = run_scan(s, provider, cal, d, capital=capital, age=not a.no_age,
+                           ath=not a.no_ath, ath_pct=a.ath_pct)
+    if a.max_age and not cands.empty:
+        num = pd.to_numeric(cands["age"].astype(str).str.rstrip("+"), errors="coerce")
+        stale = cands[num > a.max_age]
+        cands = cands[~(num > a.max_age)].reset_index(drop=True)
+        if not stale.empty:
+            print(f"--max-age {a.max_age}: hid {len(stale)} older signal(s): "
+                  + ", ".join(f"{r.symbol} ({r.strategy}, age {r.age}, since {r.first_seen})"
+                              for r in stale.itertuples()))
     pt = s.risk["per_trade"]
     print_scan(d, cands, filt, enabled, capital, wide=a.wide,
                risk_pct=pt["risk_pct_of_base"], max_pos_pct=pt["max_position_pct_of_base"])
@@ -105,6 +114,13 @@ def main() -> None:
                          "or fetched live through Upstox (needs UPSTOX_ACCESS_TOKEN)")
     ap.add_argument("--csv", help="scan: also save the candidates here (blocked signals go to <name>_filtered.csv)")
     ap.add_argument("--wide", action="store_true", help="scan: do not truncate long text columns")
+    ap.add_argument("--max-age", type=int, default=0,
+                    help="scan: hide candidates whose setup has passed for more than N sessions in a row "
+                         "(1 = only fresh, first-day signals; default 0 = show all, with an age column)")
+    ap.add_argument("--no-age", action="store_true", help="scan: skip the signal-age check (faster)")
+    ap.add_argument("--ath-pct", type=float, default=2.0,
+                    help="scan: 'near ATH' if the close is within this %% of the all-time high (default 2)")
+    ap.add_argument("--no-ath", action="store_true", help="scan: skip the all-time-high check")
     ap.add_argument("--capital", help="scan: size suggestions for this much money, e.g. 500000, 5L, 2.5cr "
                                       "(default: capital.base_capital in risk_config.json)")
     ap.add_argument("--allow-stale", action="store_true",

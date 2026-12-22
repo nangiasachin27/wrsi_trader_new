@@ -1,0 +1,112 @@
+name: screener
+# Daily read-only screener: one `python -m trader.cli scan --strategy <name>` per strategy, after the
+# close. Each strategy's table is exactly the scan command's console output (same columns), shown on
+# the run's Summary page; the CSVs (candidates + <name>_filtered.csv) are attached as an artifact.
+# Nothing is committed and no orders or state are touched.
+on:
+  schedule:
+    - cron: "15 11 * * 1-5"   # 16:45 IST, after eod (16:00); GitHub may start scheduled runs late
+  workflow_dispatch:
+    inputs:
+      strategies:
+        description: "Comma-separated strategies, each scanned on its own"
+        default: "gfs,agfs,weekly_rsi_sma20"
+      date:
+        description: "Signal day YYYY-MM-DD (blank = today; entries are for the next session)"
+        default: ""
+      capital:
+        description: "Size suggestions for this capital, e.g. 5L (blank = risk_config base_capital)"
+        default: ""
+concurrency: {group: trader-state, cancel-in-progress: false}   # waits for eod/open, shares data_cache
+permissions: {contents: read}
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      STRATEGIES: "${{ inputs.strategies || 'gfs,agfs,weekly_rsi_sma20' }}"
+      SCAN_DATE: "${{ inputs.date }}"
+      SCAN_CAPITAL: "${{ inputs.capital }}"
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with: {path: data_cache, key: "bars-${{ github.run_id }}", restore-keys: "bars-"}
+
+      - name: Trading day?
+        id: day
+        run: |
+          D="${SCAN_DATE:-$(date +%F)}"
+          python - "$D" <<'EOF' >> "$GITHUB_OUTPUT"
+          import sys
+          from datetime import date
+          from trader.core.calendar import TradingCalendar
+          from trader.core.config import load_settings
+          d = date.fromisoformat(sys.argv[1])
+          s = load_settings()
+          cal = TradingCalendar({date.fromisoformat(h) for h in s.holidays})
+          print(f"date={d}")
+          print(f"trading={'yes' if cal.is_trading_day(d) else 'no'}")
+          EOF
+          cat "$GITHUB_OUTPUT"
+
+      - name: Not a trading day
+        if: steps.day.outputs.trading != 'yes'
+        run: echo "### Screener skipped - ${{ steps.day.outputs.date }} is not an NSE trading day" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upstox token (TOTP, automatic)
+        if: steps.day.outputs.trading == 'yes'
+        # Same as eod: fresh token from UPSTOX_API_KEY / UPSTOX_PIN / UPSTOX_TOTP_SECRET; without them
+        # (--optional) the UPSTOX_ACCESS_TOKEN secret is used.
+        run: python scripts/upstox_token.py --github-env --check --optional
+        env:
+          UPSTOX_API_KEY: "${{ secrets.UPSTOX_API_KEY }}"
+          UPSTOX_PIN: "${{ secrets.UPSTOX_PIN }}"
+          UPSTOX_TOTP_SECRET: "${{ secrets.UPSTOX_TOTP_SECRET }}"
+
+      - name: Scan each strategy
+        if: steps.day.outputs.trading == 'yes'
+        env: {UPSTOX_ACCESS_TOKEN: "${{ env.UPSTOX_ACCESS_TOKEN || secrets.UPSTOX_ACCESS_TOKEN }}"}
+        run: |
+          mkdir -p screener_out
+          D="${{ steps.day.outputs.date }}"
+          CAP=(); [ -n "$SCAN_CAPITAL" ] && CAP=(--capital "$SCAN_CAPITAL")
+          {
+            echo "# Screener - signal day $D"
+            echo "Entries are for the next session. Strategies: \`$STRATEGIES\` (each scanned on its own)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          failed=""
+          IFS=',' read -ra LIST <<< "$STRATEGIES"
+          for raw in "${LIST[@]}"; do
+            st="$(echo "$raw" | xargs)"; [ -z "$st" ] && continue
+            echo "::group::scan $st"
+            # --source live: bars come from Upstox through the same cache the eod job keeps (only
+            # missing days are fetched), so the signal day's candle is there
+            python -m trader.cli scan --strategy "$st" --date "$D" --source live --wide "${CAP[@]}" \
+              --csv "screener_out/$st.csv" 2>&1 | tee "screener_out/$st.txt"
+            rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            n=$(grep -m1 -oE '^[0-9]+ CANDIDATE' "screener_out/$st.txt" | grep -oE '^[0-9]+' || echo "?")
+            {
+              echo ""
+              echo "## $st - $n candidate(s)$([ "$rc" != 0 ] && echo " - FAILED (exit $rc)")"
+              echo '```text'
+              cat "screener_out/$st.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            [ "$rc" != 0 ] && failed="$failed $st"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::scan failed for:$failed"
+            exit 1
+          fi
+
+      - name: Upload CSVs
+        if: always() && steps.day.outputs.trading == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screener-${{ steps.day.outputs.date }}
+          path: screener_out/
+          retention-days: 30

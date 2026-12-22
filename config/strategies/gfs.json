@@ -23,9 +23,9 @@
     "daily_rsi_level": 40.0,
     "touch_bars": 3,
     "below": 5.0,
-    "above": 5.0,
-    "weekly_rsi_min": 60.0,
-    "monthly_rsi_min": 60.0,
+    "above": 10.0,
+    "weekly_rsi_min": 57.0,
+    "monthly_rsi_min": 57.0,
     "min_weekly_bars": 60,
     "min_monthly_bars": 36,
     "patterns": [
@@ -58,6 +58,11 @@
     "big_body_pct": 60.0,
     "big_body_atr": 1.0,
     "sma_period": 9,
+    "_sma_switch": "2026-12-17 (user, option D): exit on a red candle touching SMA sma_period (9) until the high since entry reaches sma_switch_r x initial risk (3R), then SMA sma_period_after (20). sma_switch_r 0 = always SMA9.",
+    "sma_switch_r": 3.0,
+    "sma_period_after": 20,
+    "_target1_exit": "2026-12-17 (user): at target 1 exit only on a BEARISH pattern; bullish or neutral bar -> trail. \"not_bullish\" = the old rule (exit unless bullish).",
+    "target1_exit": "bearish",
     "ath_checkpoint_r": 1.0,
     "_ath_checkpoint_r": "2026-12-13 (user, option B): no swing high above (new high) -> target 1 = 1R checkpoint from the fill; bullish candle there -> trail; else stop to entry and hold for the min_rr (2R) target. 0 = off."
   }

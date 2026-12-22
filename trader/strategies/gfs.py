@@ -33,9 +33,10 @@ Exit, phase 1 ("target"): the first of
     - the high reaches the previous swing high (the most recent confirmed swing high above the
       alert candle's high, within `target_lookback` sessions; fixed at entry; the order is
       cancelled if the next open is already at or above it)
-    on that bar: if it shows any bullish candlestick pattern, stay in and switch to phase 2;
-    otherwise exit at the next open. With no target at all (agfs at a new high), phase 2 starts
-    straight away.
+    on that bar: exit.target1_exit decides. "bearish" (2026-12-17, user): exit at the next open only
+    if the bar shows a bearish candlestick pattern; a bullish or neutral bar switches to phase 2.
+    "not_bullish" (the original rule, code default): a bullish pattern switches to phase 2,
+    anything else exits. With no target at all (agfs at a new high), phase 2 starts straight away.
 exit.ath_checkpoint_r (2026-12-13, option B; 0 = off): with min_rr on and NO swing high above (a
 new high), target 1 is a checkpoint at fill + ath_checkpoint_r x risk (1R). Reaching it on a bullish
 candle switches to trailing; otherwise the stop moves to the entry price and the trade holds for the
@@ -50,7 +51,11 @@ high above (a new high), target 1 = fill + min_rr x (fill - stop). The RSI-60 ex
 choice), so a trade can still exit at target 1 below min_rr.
 Exit, phase 2 ("trail"): the stop ratchets up to the low of the most recent big green candle since
 entry (close > open, body >= big_body_pct of its range and >= big_body_atr x ATR14); exit when a
-bearish candle touches SMA9 (low <= SMA9). The SMA9 rule only applies in phase 2.
+bearish candle touches the SMA (low <= SMA). The SMA rule only applies in phase 2.
+SMA length (2026-12-17, user, option D): SMA exit.sma_period (9) until the trade's highest high since
+entry has reached entry + exit.sma_switch_r x initial risk (3R; 0 = never switch), then SMA
+exit.sma_period_after (20) for the rest of the trade. Initial risk = entry price - the stop the trade
+was sized against. The switch is sticky (meta "sma_switch").
 Both phases: exit at the next open after a close below the stop (close-based, like every
 next-open strategy in this system).
 """
@@ -305,7 +310,39 @@ class _GFSBase(Strategy):
     def _started(ctx: SymbolContext, pos: Position) -> bool:
         return not (pos.opened and ctx.asof < date.fromisoformat(pos.opened))
 
+    @staticmethod
+    def _risk_basis(pos: Position) -> tuple[float, float | None]:
+        """(entry price, initial stop) - the stop the trade was sized against."""
+        m = pos.meta
+        entry = float(m.get("entry_px") or pos.avg_cost)
+        st = m.get("initial_stop")
+        return entry, (float(st) if st is not None else None)
+
+    def _sma_len(self, ctx: SymbolContext, pos: Position) -> int:
+        """SMA9 until the high since entry reaches sma_switch_r x initial risk, then the longer SMA."""
+        x, m = self.cfg["exit"], pos.meta
+        short = int(x["sma_period"])
+        k = float(x.get("sma_switch_r") or 0)
+        long_ = int(x.get("sma_period_after") or short)
+        if m.get("sma_switch"):
+            return long_
+        if k <= 0 or long_ == short:
+            return short
+        entry, st = self._risk_basis(pos)
+        if st is None or entry <= st:
+            return short
+        d = ctx.daily
+        since = d[d.index >= pd.Timestamp(pos.opened)] if pos.opened else d.iloc[-1:]
+        level = entry + k * (entry - st)
+        if len(since) and float(since["high"].max()) >= level:
+            m["sma_switch"] = ctx.asof.isoformat()
+            m["sma_switch_note"] = (f"{k:g}R ({level:.2f}) reached - exit SMA{short} -> SMA{long_}")
+            return long_
+        return short
+
     def stop_level(self, ctx: SymbolContext, pos: Position) -> float | None:
+        if "initial_stop" not in pos.meta and pos.stop is not None:
+            pos.meta["initial_stop"] = float(pos.stop)    # engine sets it; the tracker may not
         be = pos.meta.get("breakeven")
         if be is not None and self._started(ctx, pos) and (pos.stop is None or be > pos.stop):
             pos.stop = float(be)                          # 1R checkpoint passed: stop to entry
@@ -364,18 +401,30 @@ class _GFSBase(Strategy):
                         else "the previous swing high")
                 hits.append(f"high {float(bar['high']):.2f} reached {what} {t:.2f}")
             if hits:
-                bull = [p.name for p in detect_patterns(d, len(d) - 1, _pattern_cfg())
-                        if p.direction == "bullish"]
-                if bull:
+                pats = detect_patterns(d, len(d) - 1, _pattern_cfg())
+                bull = [p.name for p in pats if p.direction == "bullish"]
+                bear = [p.name for p in pats if p.direction == "bearish"]
+                if x.get("target1_exit", "not_bullish") == "bearish":
+                    if bear:
+                        why = f"target 1: {'; '.join(hits)}, bearish {'+'.join(bear)}"
+                    else:
+                        m["phase"] = "trail"
+                        m["trail_date"] = ctx.asof.isoformat()
+                        m["target1_note"] = (f"{'; '.join(hits)} with "
+                                             f"{'+'.join(bull) if bull else 'no bearish pattern'} - trailing")
+                        return None
+                elif bull:
                     m["phase"] = "trail"
                     m["trail_date"] = ctx.asof.isoformat()
                     m["target1_note"] = f"{'; '.join(hits)} with {'+'.join(bull)} - trailing"
                     return None
-                why = f"target 1: {'; '.join(hits)}, no bullish pattern"
+                else:
+                    why = f"target 1: {'; '.join(hits)}, no bullish pattern"
         else:
-            s9 = sma(d["close"].iloc[-60:], x["sma_period"]).iloc[-1]
+            n_sma = self._sma_len(ctx, pos)
+            s9 = sma(d["close"].iloc[-max(60, 3 * n_sma):], n_sma).iloc[-1]
             if s9 == s9 and bar["close"] < bar["open"] and float(bar["low"]) <= float(s9):
-                why = f"bearish candle touched SMA{x['sma_period']} {float(s9):.2f} (low {float(bar['low']):.2f})"
+                why = f"bearish candle touched SMA{n_sma} {float(s9):.2f} (low {float(bar['low']):.2f})"
         if why is None:
             return None
         return Signal(ctx.symbol, self.name, "EXIT", ctx.asof.isoformat(), why, ref_price=px, stop=pos.stop)
@@ -405,6 +454,18 @@ class _GFSBase(Strategy):
             return f"buy at next open ONLY if it opens above {ah:.2f} (alert high){extra}"
         return "buy at next open" + extra
 
+    def _t1_text(self, bar: str = "that bar") -> str:
+        if self.cfg["exit"].get("target1_exit", "not_bullish") == "bearish":
+            return f"exit only if {bar} is a bearish pattern, else trail"
+        return f"exit unless {bar} is a bullish pattern"
+
+    def _sma_text(self) -> str:
+        x = self.cfg["exit"]
+        k, after = float(x.get("sma_switch_r") or 0), x.get("sma_period_after")
+        if k > 0 and after and int(after) != int(x["sma_period"]):
+            return f"SMA{x['sma_period']} (SMA{int(after)} once the high reaches {k:g}R)"
+        return f"SMA{x['sma_period']}"
+
     def describe_exit(self) -> str:
         x = self.cfg["exit"]
         t1 = (f"daily RSI >= {x['rsi_target']:g} or the previous swing high"
@@ -412,8 +473,8 @@ class _GFSBase(Strategy):
         ck = float(x.get("ath_checkpoint_r") or 0)
         if ck:
             t1 += f" (at a new high: a {ck:g}R checkpoint - bullish candle -> trail, else stop to entry)"
-        return (f"target 1: {t1} - exit unless that bar is a bullish pattern; then trail to the low "
-                f"of the last big green candle and exit when a red candle touches SMA{x['sma_period']}; "
+        return (f"target 1: {t1} - {self._t1_text()}; then trail to the low "
+                f"of the last big green candle and exit when a red candle touches {self._sma_text()}; "
                 f"a close below the stop exits")
 
     def min_entry_price(self, sig: Signal) -> float | None:
@@ -426,20 +487,20 @@ class _GFSBase(Strategy):
         x = self.cfg["exit"]
         rsi_t = f"daily RSI >= {x['rsi_target']:g} or " if x.get("rsi_target") is not None else ""
         rest = (f"then trail to the low of the last big green candle and exit when a red candle touches "
-                f"SMA{x['sma_period']}; a close below the stop exits")
+                f"{self._sma_text()}; a close below the stop exits")
         t, cp = sig.meta.get("target"), sig.meta.get("checkpoint")
         if sig.meta.get("ath") and cp:
             r = float(self.cfg["entry"].get("min_rr") or 0)
             ck = float(x.get("ath_checkpoint_r") or 0)
             return (f"new high, no swing high above: target 1 = {ck:g}R (~{cp:.2f}) - bullish candle there -> "
                     f"trail; otherwise stop moves to entry and it holds for {r:g}R (~{t:.2f}): {rsi_t}{r:g}R -> "
-                    f"exit unless that bar is bullish; {rest}  (levels reset from the actual fill)"), cp
+                    f"{self._t1_text()}; {rest}  (levels reset from the actual fill)"), cp
         if sig.meta.get("target_kind") == "rr" and t:
             r = float(self.cfg["entry"].get("min_rr") or 0)
-            return (f"target 1: {rsi_t}{r:g}R (~{t:.2f}, reset from the fill; swing high too close) - exit "
-                    f"unless that bar is a bullish pattern; {rest}"), t
-        return (f"target 1: {rsi_t}the previous swing high{f' {t:.2f}' if t else ''} - exit unless that bar "
-                f"is a bullish pattern; {rest}"), t
+            return (f"target 1: {rsi_t}{r:g}R (~{t:.2f}, reset from the fill; swing high too close) - "
+                    f"{self._t1_text()}; {rest}"), t
+        return (f"target 1: {rsi_t}the previous swing high{f' {t:.2f}' if t else ''} - "
+                f"{self._t1_text()}; {rest}"), t
 
 
 @register("gfs")
