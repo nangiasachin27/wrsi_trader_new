@@ -588,3 +588,15 @@
 {"date": "2026-12-22", "symbol": "KALYANKJIL", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #40 of 40 (score 0.2, wRSI 0.0); 13 slot(s) went to: ANTHEM[pullback_ma](score 1, wRSI 0.0), GRANULES[pullback_ma](score 1, wRSI 0.0), LTTS[new_high_momentum](score 0.998, wRSI 0.0), LAURUSLABS[new_high_momentum](score 0.99, wRSI 0.0), GLENMARK[new_high_momentum](score 0.988, wRSI 0.0), ACUTAAS[new_high_momentum](score 0.982, wRSI 0.0), BANKBARODA[pullback_ma](score 0.95, wRSI 0.0), LICI[pullback_ma](score 0.95, wRSI 0.0), FSL[breakout_trend](score 0.892, wRSI 0.0), STARHEALTH[new_high_momentum](score 0.844, wRSI 0.0), BANKINDIA[sr_reversal](score 0.793, wRSI 0.0), FEDERALBNK[sr_reversal](score 0.7415, wRSI 0.0), AXISBANK[sr_reversal](score 0.737, wRSI 0.0)"}
 {"date": "2026-12-22", "event": "DATA_HEALTH", "symbols": 500, "fresh": 499, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-22", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 43.5% above SMA50 (smoothed 50.5%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-22", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 43.5% above SMA50 (smoothed 50.5%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-23", "symbol": "LTTS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "LAURUSLABS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "GLENMARK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "ACUTAAS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "BANKBARODA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "LICI", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "FSL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "STARHEALTH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "BANKINDIA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "FEDERALBNK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-23", "symbol": "AXISBANK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}

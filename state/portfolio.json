@@ -1,5 +1,5 @@
 {
-  "cash": 1124.68,
+  "cash": 1256.43,
   "trades": [
     {
       "date": "2026-11-16",
@@ -231,6 +231,45 @@
       "fees": 161.53,
       "stop": 730.95,
       "reason": "close 782.75 is a 50-bar high, above trend SMA50 665.20, on confirming volume"
+    },
+    {
+      "date": "2026-12-23",
+      "symbol": "DRREDDY",
+      "strategy": "pullback_ma",
+      "side": "SELL",
+      "qty": 147,
+      "price": 1310.69,
+      "fees": 238.59,
+      "avg_cost": 1394.39,
+      "pnl": -12809.24,
+      "adds": 0,
+      "reason": "close 1321.20 <= SMA50 1362.73 (market structure change)",
+      "entry_date": "2026-12-18",
+      "holding_days": 5
+    },
+    {
+      "date": "2026-12-23",
+      "symbol": "ANTHEM",
+      "strategy": "pullback_ma",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 116,
+      "price": 1061.06,
+      "fees": 169.6,
+      "stop": 991.8,
+      "reason": "pullback to SMA20 1025.72 rejected by bullish_harami, close 1041.40 back above it, trend SMA50 intact"
+    },
+    {
+      "date": "2026-12-23",
+      "symbol": "GRANULES",
+      "strategy": "pullback_ma",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 81,
+      "price": 851.15,
+      "fees": 105.38,
+      "stop": 814.4,
+      "reason": "pullback to SMA20 840.71 rejected by hammer, close 855.30 back above it, trend SMA50 intact"
     }
   ],
   "positions": {
@@ -348,25 +387,6 @@
         "initial_stop": 2111.995567315654
       }
     },
-    "DRREDDY": {
-      "symbol": "DRREDDY",
-      "strategy": "pullback_ma",
-      "lots": [
-        {
-          "qty": 147,
-          "price": 1394.39,
-          "date": "2026-12-18"
-        }
-      ],
-      "stop": 1362.7261214917717,
-      "last_price": 1321.2,
-      "fees_paid": 266.75,
-      "adds": 0,
-      "opened": "2026-12-18",
-      "meta": {
-        "initial_stop": 1362.7261214917717
-      }
-    },
     "THELEELA": {
       "symbol": "THELEELA",
       "strategy": "new_high_momentum",
@@ -384,6 +404,44 @@
       "opened": "2026-12-18",
       "meta": {
         "initial_stop": 730.9518436809384
+      }
+    },
+    "ANTHEM": {
+      "symbol": "ANTHEM",
+      "strategy": "pullback_ma",
+      "lots": [
+        {
+          "qty": 116,
+          "price": 1061.06,
+          "date": "2026-12-23"
+        }
+      ],
+      "stop": 991.8017158735512,
+      "last_price": 1061.06,
+      "fees_paid": 169.6,
+      "adds": 0,
+      "opened": "2026-12-23",
+      "meta": {
+        "initial_stop": 991.8017158735512
+      }
+    },
+    "GRANULES": {
+      "symbol": "GRANULES",
+      "strategy": "pullback_ma",
+      "lots": [
+        {
+          "qty": 81,
+          "price": 851.15,
+          "date": "2026-12-23"
+        }
+      ],
+      "stop": 814.4029260072471,
+      "last_price": 851.15,
+      "fees_paid": 105.38,
+      "adds": 0,
+      "opened": "2026-12-23",
+      "meta": {
+        "initial_stop": 814.4029260072471
       }
     }
   }
