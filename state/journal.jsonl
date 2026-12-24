@@ -664,3 +664,15 @@
 {"date": "2026-12-23", "symbol": "IDBI", "event": "ENTRY_SKIPPED", "strategy": "sr_reversal", "why": "no free slot: ranked #72 of 72 (score 0.1805, wRSI 0.0); 11 slot(s) went to: EMCURE[pullback_ma](score 1, wRSI 0.0), FORTIS[pullback_ma](score 1, wRSI 0.0), TORNTPHARM[pullback_ma](score 1, wRSI 0.0), SAILIFE[new_high_momentum](score 0.986, wRSI 0.0), ACUTAAS[new_high_momentum](score 0.982, wRSI 0.0), COHANCE[new_high_momentum](score 0.968, wRSI 0.0), BAJFINANCE[pullback_ma](score 0.95, wRSI 0.0), HDFCAMC[pullback_ma](score 0.95, wRSI 0.0), KFINTECH[pullback_ma](score 0.95, wRSI 0.0), MFSL[pullback_ma](score 0.95, wRSI 0.0), RBLBANK[pullback_ma](score 0.95, wRSI 0.0)"}
 {"date": "2026-12-23", "event": "DATA_HEALTH", "symbols": 500, "fresh": 498, "fresh_pct": 99.6, "stale_held": []}
 {"date": "2026-12-23", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 44.6% above SMA50 (smoothed 49.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-23", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 44.6% above SMA50 (smoothed 49.0%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-24", "symbol": "EMCURE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "FORTIS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "TORNTPHARM", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "SAILIFE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "ACUTAAS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "COHANCE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "BAJFINANCE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "HDFCAMC", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "KFINTECH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "MFSL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-24", "symbol": "RBLBANK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
