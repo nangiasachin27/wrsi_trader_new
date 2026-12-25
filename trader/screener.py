@@ -46,6 +46,20 @@ def make_ath_history(settings: Settings):
         return None
 
 
+def make_delta_source(settings: Settings):
+    """DeltaSource on Upstox 1-minute candles (needs UPSTOX_ACCESS_TOKEN); None without a token."""
+    try:
+        from trader.core.config import ROOT
+        from trader.data.delta import DeltaSource
+        from trader.data.upstox import UpstoxProvider
+        cache = ROOT / settings.system["paths"]["cache_dir"]
+        up = UpstoxProvider(settings.system["data"], settings.system["timezone"],
+                            settings.universe["instruments"], cache)
+        return DeltaSource(up, settings.universe["instruments"], cache / "_delta", settings.system["timezone"])
+    except Exception:                                       # noqa: BLE001 - TokenError etc.
+        return None
+
+
 AGE_LOOKBACK = 20          # how many sessions back signal_age looks for the first day of a run
 
 
@@ -98,7 +112,8 @@ def parse_money(text: str) -> float:
 def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date,
              strategies: list[str] | None = None,
              capital: float | None = None, age: bool = True, ath: bool = False,
-             ath_pct: float = 2.0, ath_history=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+             ath_pct: float = 2.0, ath_history=None, delta: bool = False,
+             delta_source=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """capital: size the suggestions for a fresh book of this many rupees (default: the config's
     capital.base_capital). Per-trade risk %, position cap %, min notional etc. still come from
     risk_config, so they scale with it."""
@@ -134,6 +149,8 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
     base_cash = cap.initial_cash()
     if ath and ath_history is None:
         ath_history = make_ath_history(s)
+    if delta and delta_source is None:
+        delta_source = make_delta_source(s)
     rows = []
     for o in orders:
         if o.action != "ENTRY":
@@ -166,6 +183,10 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
             pre = ath_history.pre_peak(o.symbol, dfa.index[0].date()) \
                 if ath_history is not None and dfa is not None and not dfa.empty else None
             athr = ath_info(dfa, pre, ath_pct)
+        dlt = {}
+        if delta:
+            dv = delta_source.get(o.symbol, asof) if delta_source is not None else None
+            dlt = {"delta": dv["delta"] if dv else None, "delta_pct": dv["delta_pct"] if dv else None}
         rows.append({"rank": rk, "symbol": o.symbol, "strategy": o.strategy, "score": round(float(sc), 3),
                      "age": (f"{AGE_LOOKBACK}+" if capped else ag) if ag is not None else None,
                      "first_seen": first_day.isoformat() if first_day else None,
@@ -176,7 +197,7 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
                      "qty": int(qty), "value": round(qty * ref, 0),
                      "target": round(target, 2) if target else None,
                      "target_pct": round((target - ref) / ref * 100, 2) if target and ref > 0 else None,
-                     "exit_mechanism": mech, **athr,
+                     "exit_mechanism": mech, **athr, **dlt,
                      "entry": strat.describe_entry(sig), "exit_rules": strat.describe_exit(), "why": o.reason})
     cands = pd.DataFrame(rows)
     if not cands.empty:
@@ -218,6 +239,14 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
               + ("" if part.empty else
                  f". WARNING: {len(part)} candidate(s) checked against the cache only (no UPSTOX_ACCESS_TOKEN "
                  f"or fetch failed) - their high is only since {part['ath_since'].min()}"))
+    if not cands.empty and "delta" in cands.columns:
+        miss = int(cands["delta"].isna().sum())
+        print("delta = ESTIMATED volume delta of the signal day from 1-minute candles (volume of minutes that "
+              "closed up minus minutes that closed down, in shares); delta_pct = delta / day's volume x 100 "
+              "(-100..+100, comparable across stocks). + = buying pressure, - = selling pressure. Not true "
+              "bid/ask delta, and not yet tested as a predictor"
+              + (f". {miss} candidate(s) without a value (no UPSTOX_ACCESS_TOKEN, no minute data, or the "
+                 f"day's candles not final yet)" if miss else ""))
     print(f"\n{len(cands)} CANDIDATE(S)")
     if cands.empty:
         print("  none")
@@ -225,11 +254,12 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
         cols = ["rank", "symbol", "strategy", "score"] + \
             (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
             (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
+            (["delta", "delta_pct"] if "delta" in cands.columns else []) + \
             ["signal_close", "entry_min", "stop", "risk_pct", "target", "target_pct", "qty", "value",
              "exit_mechanism"]
         show = cands[cols].copy()
         opt = [c for c in ["entry_min", "target", "target_pct", "age", "first_seen", "run_pct",
-                           "ath", "from_ath_pct", "ath_date"] if c in show]
+                           "ath", "from_ath_pct", "ath_date", "delta", "delta_pct"] if c in show]
         show[opt] = show[opt].astype(object).where(show[opt].notna(), "-")
         if "ath" in show:
             show["ath"] = show["ath"].replace("", "-")

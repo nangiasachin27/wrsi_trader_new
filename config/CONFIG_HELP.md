@@ -212,7 +212,7 @@ level exits trigger on the close and fill at the next open (unless `execution.mo
 |---|---|---|
 | `enabled` | `true`/`false` | On/off. Current: all `true` except `inside_bar_breakout`. |
 | `universe` | list name from `universe.json → lists` | Symbols scanned. Current: `"default"` (Nifty 500). |
-| `exclude_filters` | list of filter names | Globally-enabled filters this strategy skips. Names: `candlestick`, `market_efficiency`, `market_regime`, `quality`, `regime_exposure`, `regime_match`, `resistance`, `rs_rank`, `sector_regime`, `sentiment`, `trend_strength`. |
+| `exclude_filters` | list of filter names | Globally-enabled filters this strategy skips. Names: `candlestick`, `delta_flow`, `market_efficiency`, `market_regime`, `quality`, `regime_exposure`, `regime_match`, `resistance`, `rs_rank`, `sector_regime`, `sentiment`, `trend_strength`. |
 | `market_regime_tag` | `"UPTREND"` \| `"SIDEWAYS"` \| `"DOWNTREND"` \| absent | Read only by the `regime_match` filter (currently off). |
 | `candlestick_timeframe` | `"daily"`/`"weekly"`/`"monthly"` | Which candle the `candlestick` filter checks (default: that filter's `default_timeframe`). |
 | `market_efficiency_override` | `{ "min_efficiency": <0–1> }` | Per-strategy threshold for the `market_efficiency` filter. |
@@ -491,6 +491,20 @@ Current: **disabled**.
 ### regime_match.json — strategy's `market_regime_tag` must match the swing-structure trend
 Current: **disabled**. Keys: `benchmark_symbol` (`"NIFTY500"`), `trend_structure_config_path`
 (`"config/trend_structure.json"`), `fail_mode` (`"block"`).
+
+### delta_flow.json — volume delta of the signal day (2026-12-25)
+Buying vs selling pressure on the signal day, estimated from Upstox 1-minute candles: `delta_pct` = (volume of up-minutes − volume of down-minutes) / day's volume × 100, from −100 to +100. Same number as the screener's `delta_pct` column. For gfs/agfs the day is the alert candle's day (no look-ahead in backtests).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | bool | `false` | Turn on per run with `--set delta_flow.enabled=true`; skip it for a strategy with `exclude_filters`. |
+| `mode` | `"filter"` / `"rank"` | `"filter"` | `filter`: block entries with `delta_pct` below `min_delta_pct` (and score the rest). `rank`: never block, only add the score to the ranking. |
+| `min_delta_pct` | number | `10.0` | Threshold for `filter` mode. |
+| `rank_floor` / `rank_ceiling` | number | `-50` / `50` | Score = (`delta_pct` − floor) / (ceiling − floor), clipped to 0..1. |
+| `missing` | `"allow"` / `"block"` | `"allow"` | No value (before `data_start`, no `UPSTOX_ACCESS_TOKEN`, fetch failed): `allow` passes the candidate and leaves it out of the ranking average; `block` rejects it (`rank` mode never blocks). |
+| `data_start` | date | `"2022-01-01"` | Upstox minute candles start here; earlier signals count as no data without an API call. |
+
+Needs `UPSTOX_ACCESS_TOKEN`. Each candidate-day is fetched once and cached in `data_cache/_delta/`, so the first backtest over a period is slow (one API call per candidate-day) and later runs are fast.
 
 ### regime_exposure.json — fewer slots for new entries in a bear regime (index signal)
 Current: **disabled** (tested Nov 2026: worse with equity sizing). Never gates candidates.

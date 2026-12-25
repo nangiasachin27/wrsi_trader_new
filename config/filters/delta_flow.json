@@ -1,0 +1,10 @@
+{
+  "_note": "Volume-delta filter (2026-12-25). Buying vs selling pressure on the signal day, estimated from Upstox 1-minute candles: delta_pct = (volume of up-minutes - volume of down-minutes) / day's volume x 100 (-100..+100). mode 'filter' blocks entries with delta_pct below min_delta_pct (and scores them); mode 'rank' never blocks, only scores: (delta_pct - rank_floor) / (rank_ceiling - rank_floor), clipped 0..1. Needs UPSTOX_ACCESS_TOKEN; minute data starts 2022-01-01 (data_start), so earlier signals count as 'no data': missing 'allow' passes them and leaves them out of the ranking, 'block' rejects them. Results cached in data_cache/_delta. For gfs/agfs the day is the alert candle's day (no look-ahead). Disabled by default; turn on per run with --set delta_flow.enabled=true, or skip it for a strategy via its exclude_filters.",
+  "enabled": false,
+  "mode": "filter",
+  "min_delta_pct": 10.0,
+  "missing": "allow",
+  "rank_floor": -50.0,
+  "rank_ceiling": 50.0,
+  "data_start": "2022-01-01"
+}

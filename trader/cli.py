@@ -71,7 +71,7 @@ def _scan(a, s, d: date) -> None:
     except ValueError as e:
         raise SystemExit(f"--capital: {e}")
     cands, filt = run_scan(s, provider, cal, d, capital=capital, age=not a.no_age,
-                           ath=not a.no_ath, ath_pct=a.ath_pct)
+                           ath=not a.no_ath, ath_pct=a.ath_pct, delta=not a.no_delta)
     if a.max_age and not cands.empty:
         num = pd.to_numeric(cands["age"].astype(str).str.rstrip("+"), errors="coerce")
         stale = cands[num > a.max_age]
@@ -121,6 +121,8 @@ def main() -> None:
     ap.add_argument("--ath-pct", type=float, default=2.0,
                     help="scan: 'near ATH' if the close is within this %% of the all-time high (default 2)")
     ap.add_argument("--no-ath", action="store_true", help="scan: skip the all-time-high check")
+    ap.add_argument("--no-delta", action="store_true",
+                    help="scan: skip the volume-delta estimate (1-minute candles from Upstox)")
     ap.add_argument("--capital", help="scan: size suggestions for this much money, e.g. 500000, 5L, 2.5cr "
                                       "(default: capital.base_capital in risk_config.json)")
     ap.add_argument("--allow-stale", action="store_true",
