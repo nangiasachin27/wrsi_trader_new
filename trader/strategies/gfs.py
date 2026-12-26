@@ -58,6 +58,22 @@ exit.sma_period_after (20) for the rest of the trade. Initial risk = entry price
 was sized against. The switch is sticky (meta "sma_switch").
 Both phases: exit at the next open after a close below the stop (close-based, like every
 next-open strategy in this system).
+
+REAL-PULLBACK / ACTIVITY GATES (2026-12-25, user; both off unless set in entry):
+  max_ret20_pct  skip the setup if the close is more than this % above the close 20 sessions ago
+                 (daily RSI can cool off while the price has hardly come down; 2026 trades still up
+                 > 3% over 20 days lost on average). Suggested 3.
+  min_atr_pct    skip the setup if ATR14 is below this % of the close (quiet stocks rarely reach 2R
+                 before noise hits the stop). Suggested 2.75.
+
+CLASSIC EXIT AND STOP BUFFER (2026-12-25, user; defaults keep the old behaviour):
+  exit.target1_exit "always"  book the whole trade when target 1 is hit (exit at the next open),
+                              whatever the candle - no trailing phase
+  exit.price_targets false    target 1 = the RSI target only (exit.rsi_target, e.g. 60): the swing
+                              high / min_rr target and the 1R checkpoint are ignored for the EXIT
+                              (the entry's R:R check still uses them)
+  entry.stop_buffer_atr       stop = min(alert low, swing low) - this x ATR14 (e.g. 0.5 or 1);
+                              max_stop_pct is checked after the buffer; size follows the wider stop
 """
 from __future__ import annotations
 
@@ -220,6 +236,24 @@ class _GFSBase(Strategy):
         m_rsi = self._htf_rsi(d, "ME", c["min_monthly_bars"], p)
         if m_rsi is None or m_rsi < c["monthly_rsi_min"]:
             return None
+        # 3b. (2026-12-25, user) only a REAL pullback, and only stocks that move enough - both off
+        # (null) unless set; values from the 2026 trade analysis, to be validated on other years
+        extra = []
+        mx = c.get("max_ret20_pct")
+        if mx is not None:
+            if len(d) < 21:
+                return None
+            ret20 = (float(d["close"].iloc[-1]) / float(d["close"].iloc[-21]) - 1) * 100
+            if ret20 > float(mx):
+                return None                     # still up > mx% over 20 sessions: not a real pullback
+            extra.append(f"20-day return {ret20:+.1f}% (<= {float(mx):g}%)")
+        mn = c.get("min_atr_pct")
+        if mn is not None:
+            a14 = float(atr(d["high"], d["low"], d["close"], 14).iloc[-1])
+            atr_pct = a14 / float(d["close"].iloc[-1]) * 100 if a14 == a14 else 0.0
+            if atr_pct < float(mn):
+                return None                     # quiet stock: too slow to reach the target
+            extra.append(f"ATR {atr_pct:.2f}% of price (>= {float(mn):g}%)")
         # 4. gfs_cip: the alert candle is a change-of-polarity retest
         cip = None
         if self.need_cip:
@@ -238,6 +272,11 @@ class _GFSBase(Strategy):
         lows, highs = d["low"].to_numpy(dtype=float), d["high"].to_numpy(dtype=float)
         sw_lo = _last_swing(lows, c["swing_k"], "low", n - 1, c["swing_lookback"])
         stop = min(lo, sw_lo[1]) if sw_lo else lo
+        buf = float(c.get("stop_buffer_atr") or 0)
+        if buf > 0:                           # 2026-12-25: room below the swing low for normal noise
+            a14 = float(atr(d["high"], d["low"], d["close"], 14).iloc[-1])
+            if a14 == a14:
+                stop -= buf * a14
         if stop <= 0 or (px - stop) / px * 100.0 > c["max_stop_pct"]:
             return None
         x = self.cfg["exit"]
@@ -285,6 +324,10 @@ class _GFSBase(Strategy):
         if cip is not None:
             why += f"; CIP retest of {cip.zone_low:.2f}-{cip.zone_high:.2f} (broken {cip.breakout_date})"
         stop_src = "swing low" if sw_lo and sw_lo[1] < lo else "alert low"
+        if buf > 0:
+            stop_src += f" - {buf:g} ATR"
+        if extra:
+            why += "; " + "; ".join(extra)
         why += f"; stop {stop:.2f} ({stop_src}){rr_txt}"
         if self._buy_stop():
             why += f"; buy-stop at {hi:.2f} for the next session"
@@ -377,7 +420,8 @@ class _GFSBase(Strategy):
                    f"stop {pos.stop:.2f}")
         elif m.get("phase", "target") == "target":
             cp = m.get("checkpoint")
-            if m.get("ath") and cp is not None and not m.get("checkpoint_done") and float(bar["high"]) >= cp:
+            price_t = x.get("price_targets", True)          # False (2026-12-25): RSI target only
+            if price_t and m.get("ath") and cp is not None and not m.get("checkpoint_done") and float(bar["high"]) >= cp:
                 bull = [p.name for p in detect_patterns(d, len(d) - 1, _pattern_cfg())
                         if p.direction == "bullish"]
                 m["checkpoint_done"] = True
@@ -395,7 +439,7 @@ class _GFSBase(Strategy):
                 rv = float(rsi(d["close"].iloc[-750:], 14).iloc[-1])
                 if rv >= rt:
                     hits.append(f"daily RSI {rv:.1f} >= {rt:g}")
-            t = m.get("target")
+            t = m.get("target") if price_t else None
             if t is not None and float(bar["high"]) >= t:
                 what = (f"the {self.cfg['entry'].get('min_rr', 0):g}R target" if m.get("target_kind") == "rr"
                         else "the previous swing high")
@@ -404,7 +448,10 @@ class _GFSBase(Strategy):
                 pats = detect_patterns(d, len(d) - 1, _pattern_cfg())
                 bull = [p.name for p in pats if p.direction == "bullish"]
                 bear = [p.name for p in pats if p.direction == "bearish"]
-                if x.get("target1_exit", "not_bullish") == "bearish":
+                if x.get("target1_exit", "not_bullish") == "always":
+                    # 2026-12-25 (classic GFS exit): book the whole trade on the target-1 bar's close
+                    why = f"target 1: {'; '.join(hits)}"
+                elif x.get("target1_exit", "not_bullish") == "bearish":
                     if bear:
                         why = f"target 1: {'; '.join(hits)}, bearish {'+'.join(bear)}"
                     else:
@@ -455,6 +502,8 @@ class _GFSBase(Strategy):
         return "buy at next open" + extra
 
     def _t1_text(self, bar: str = "that bar") -> str:
+        if self.cfg["exit"].get("target1_exit", "not_bullish") == "always":
+            return "exit at the next open"
         if self.cfg["exit"].get("target1_exit", "not_bullish") == "bearish":
             return f"exit only if {bar} is a bearish pattern, else trail"
         return f"exit unless {bar} is a bullish pattern"
@@ -466,8 +515,19 @@ class _GFSBase(Strategy):
             return f"SMA{x['sma_period']} (SMA{int(after)} once the high reaches {k:g}R)"
         return f"SMA{x['sma_period']}"
 
+    def _classic(self) -> bool:
+        x = self.cfg["exit"]
+        return x.get("target1_exit") == "always" and not x.get("price_targets", True) \
+            and x.get("rsi_target") is not None
+
+    def _classic_text(self) -> str:
+        return (f"sell the whole position at the next open after a close with daily RSI >= "
+                f"{self.cfg['exit']['rsi_target']:g}; a close below the stop exits")
+
     def describe_exit(self) -> str:
         x = self.cfg["exit"]
+        if self._classic():
+            return self._classic_text()
         t1 = (f"daily RSI >= {x['rsi_target']:g} or the previous swing high"
               if x.get("rsi_target") is not None else "the previous swing high")
         ck = float(x.get("ath_checkpoint_r") or 0)
@@ -485,6 +545,8 @@ class _GFSBase(Strategy):
     def exit_plan(self, sig: Signal) -> tuple[str, float | None]:
         """Per-candidate exit text + the target 1 price shown in the screener."""
         x = self.cfg["exit"]
+        if self._classic():
+            return self._classic_text(), None
         rsi_t = f"daily RSI >= {x['rsi_target']:g} or " if x.get("rsi_target") is not None else ""
         rest = (f"then trail to the low of the last big green candle and exit when a red candle touches "
                 f"{self._sma_text()}; a close below the stop exits")

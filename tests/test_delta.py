@@ -68,3 +68,19 @@ def test_empty_past_day_is_stored(tmp_path):
     src = DeltaSource(up, {"ABC": "K"}, tmp_path)
     assert src.get("ABC", date(2026, 12, 22)) is None
     assert src.get("ABC", date(2026, 12, 22)) is None and len(up.urls) == 1       # not asked again
+
+
+def test_combine_and_window(tmp_path):
+    from trader.data.delta import combine
+    a = {"buy_vol": 60, "sell_vol": 40, "volume": 110, "delta": 20}
+    b = {"buy_vol": 10, "sell_vol": 50, "delta": -40}                     # older file: no "volume"
+    r = combine([a, b])
+    assert r["delta"] == -20 and r["volume"] == 170 and r["delta_pct"] == pytest.approx(-20 / 170 * 100, abs=0.1)
+    assert combine([a, None]) is None and combine([]) is None
+
+    class _Src(DeltaSource):
+        def get(self, sym, day):
+            return {date(2026, 12, 21): a, date(2026, 12, 22): b}.get(day)
+    s = _Src(_Up(), {"X": "K"}, tmp_path)
+    assert s.get_window("X", [date(2026, 12, 21), date(2026, 12, 22)])["delta"] == -20
+    assert s.get_window("X", [date(2026, 12, 22)]) == b

@@ -10,6 +10,10 @@ direction (close vs open); a flat bar counts as neither.
     delta_pct = delta / total volume x 100, from -100 (all selling) to +100 (all buying) -
                 comparable across stocks, so use this one to judge strength
 
+Multi-day window (2026-12-25): a strategy's config "delta_days" (default 1) sets how many trading
+days, ending on the signal day, are added up - weekly_rsi_sma20 uses 5 (one week of trading),
+because its signal comes from a weekly bar. get_window() sums buy/sell volume over those days.
+
 Past days are final, so each result is stored in <cache_dir>/_delta/<SYMBOL>_<YYYY-MM-DD>.json
 and reused. Today's value is only stored after 15:35 IST. Upstox keeps minute candles from Jan 2022.
 """
@@ -43,7 +47,21 @@ def delta_from_bars(bars: pd.DataFrame) -> dict | None:
     if tot <= 0:
         return None
     return {"delta": int(round(buy - sell)), "delta_pct": round((buy - sell) / tot * 100, 1),
-            "buy_vol": int(buy), "sell_vol": int(sell), "minutes": int(len(bars))}
+            "buy_vol": int(buy), "sell_vol": int(sell), "volume": int(tot), "minutes": int(len(bars))}
+
+
+def combine(days: list[dict | None]) -> dict | None:
+    """Delta over several sessions: summed buy/sell volume; delta_pct = summed delta / summed volume.
+    None if any session is missing (a partial window would be misleading)."""
+    if not days or any(d is None for d in days):
+        return None
+    buy = sum(d["buy_vol"] for d in days)
+    sell = sum(d["sell_vol"] for d in days)
+    vol = sum(d.get("volume") or (d["buy_vol"] + d["sell_vol"]) for d in days)   # older files lack "volume"
+    if vol <= 0:
+        return None
+    return {"delta": int(buy - sell), "delta_pct": round((buy - sell) / vol * 100, 1),
+            "buy_vol": int(buy), "sell_vol": int(sell), "volume": int(vol), "days": len(days)}
 
 
 class DeltaSource:
@@ -68,6 +86,12 @@ class DeltaSource:
         df["ts"] = pd.to_datetime(df["ts"], utc=True).dt.tz_convert(self.tz).dt.tz_localize(None)
         df = df[df["ts"].dt.date == day].drop_duplicates("ts").set_index("ts").sort_index()
         return df.astype(float)
+
+    def get_window(self, sym: str, days: list[date]) -> dict | None:
+        """Combined delta over these sessions (e.g. the last 5 trading days up to the signal day)."""
+        if len(days) == 1:
+            return self.get(sym, days[0])
+        return combine([self.get(sym, d) for d in days])
 
     def get(self, sym: str, day: date) -> dict | None:
         key = self.instruments.get(sym)

@@ -14,7 +14,11 @@
   ],
   "market_regime_tag": "ANY",
   "universe": "default",
-  "execution": {"mode": "intraday", "hard_stop": false, "same_bar_stop": "ignore"},
+  "execution": {
+    "mode": "intraday",
+    "hard_stop": false,
+    "same_bar_stop": "ignore"
+  },
   "_execution": "2026-12-14: intraday = the engine fills the buy-stop on its trigger session from the daily OHLC (paper/backtest only). hard_stop false + same_bar_stop ignore = the stop stays close-based (a close below it exits at the next open), as in every earlier gfs backtest.",
   "entry": {
     "min_bars": 250,
@@ -23,7 +27,7 @@
     "daily_rsi_level": 40.0,
     "touch_bars": 3,
     "below": 5.0,
-    "above": 10.0,
+    "above": 5.0,
     "weekly_rsi_min": 57.0,
     "monthly_rsi_min": 57.0,
     "min_weekly_bars": 60,
@@ -50,7 +54,8 @@
     "swing_k": 2,
     "swing_lookback": 20,
     "max_stop_pct": 10.0,
-    "min_rr": 2.0
+    "min_rr": 2.0,
+    "max_ret20_pct": 3.0
   },
   "exit": {
     "rsi_target": 60.0,

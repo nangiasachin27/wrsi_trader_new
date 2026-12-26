@@ -240,7 +240,7 @@ def test_scan_reports_ath_columns(tmp_path):
 
 def test_scan_reports_delta_columns():
     class _Src:
-        def get(self, sym, day):
+        def get_window(self, sym, days):
             return {"delta": 600, "delta_pct": 12.5} if sym.endswith("0") else None
     data, idx = _data()
     cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
@@ -249,18 +249,5 @@ def test_scan_reports_delta_columns():
     assert {"delta", "delta_pct"} <= set(cands.columns)
     for r in cands.itertuples():
         assert (r.delta == 600) == r.symbol.endswith("0")
-    assert "delta" not in run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4))[0].columns
-
-
-def test_scan_reports_delta_columns():
-    class _Src:
-        def get(self, sym, day):
-            return {"delta": 600, "delta_pct": 12.5} if sym.endswith("0") else None
-    data, idx = _data()
-    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
-    cands = run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4),
-                     delta=True, delta_source=_Src())[0]
-    assert {"delta", "delta_pct"} <= set(cands.columns)
-    for r in cands.itertuples():
-        assert (r.delta == 600) == r.symbol.endswith("0")
+        assert r.delta_days == (5 if r.strategy == "weekly_rsi_sma20" else 1)   # its config: delta_days 5
     assert "delta" not in run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4))[0].columns

@@ -212,6 +212,7 @@ level exits trigger on the close and fill at the next open (unless `execution.mo
 |---|---|---|
 | `enabled` | `true`/`false` | On/off. Current: all `true` except `inside_bar_breakout`. |
 | `universe` | list name from `universe.json → lists` | Symbols scanned. Current: `"default"` (Nifty 500). |
+| `delta_days` | integer | Sessions the `delta_flow` filter and the screener's delta columns add up for this strategy, ending on the signal day. Default 1; `weekly_rsi_sma20` uses 5. |
 | `exclude_filters` | list of filter names | Globally-enabled filters this strategy skips. Names: `candlestick`, `delta_flow`, `market_efficiency`, `market_regime`, `quality`, `regime_exposure`, `regime_match`, `resistance`, `rs_rank`, `sector_regime`, `sentiment`, `trend_strength`. |
 | `market_regime_tag` | `"UPTREND"` \| `"SIDEWAYS"` \| `"DOWNTREND"` \| absent | Read only by the `regime_match` filter (currently off). |
 | `candlestick_timeframe` | `"daily"`/`"weekly"`/`"monthly"` | Which candle the `candlestick` filter checks (default: that filter's `default_timeframe`). |
@@ -503,6 +504,8 @@ Buying vs selling pressure on the signal day, estimated from Upstox 1-minute can
 | `rank_floor` / `rank_ceiling` | number | `-50` / `50` | Score = (`delta_pct` − floor) / (ceiling − floor), clipped to 0..1. |
 | `missing` | `"allow"` / `"block"` | `"allow"` | No value (before `data_start`, no `UPSTOX_ACCESS_TOKEN`, fetch failed): `allow` passes the candidate and leaves it out of the ranking average; `block` rejects it (`rank` mode never blocks). |
 | `data_start` | date | `"2022-01-01"` | Upstox minute candles start here; earlier signals count as no data without an API call. |
+
+**Window per strategy:** a strategy's own config key `delta_days` (default 1) sets how many trading days, ending on the signal day, are added up (buy and sell volume summed over the days, then divided by their total volume). `weekly_rsi_sma20` uses `5`: its signal comes from a weekly bar, so one day's delta is the wrong timeframe. The screener's `delta` / `delta_pct` columns use the same window and show it in `delta_days`. A window with any day missing counts as no data.
 
 Needs `UPSTOX_ACCESS_TOKEN`. Each candidate-day is fetched once and cached in `data_cache/_delta/`, so the first backtest over a period is slow (one API call per candidate-day) and later runs are fast.
 

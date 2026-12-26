@@ -504,3 +504,77 @@ def test_after_3r_red_touching_sma9_but_not_sma20_holds(monkeypatch):
     pos_lo = _pos(df, entry_i, entry - 20.0, phase="trail", initial_stop=entry - 20.0)   # 3R = +60, not reached
     sig = s.exit_signal(_ctx(df), pos_lo)
     assert sig is not None and "SMA9" in sig.reason
+
+
+# ---- 2026-12-25: max_ret20_pct (real pullback) and min_atr_pct (active stock) -----------------
+def _ret20_atr(df):
+    from trader.core.indicators import atr
+    ret20 = (df["close"].iloc[-1] / df["close"].iloc[-21] - 1) * 100
+    a = atr(df["high"], df["low"], df["close"], 14).iloc[-1] / df["close"].iloc[-1] * 100
+    return float(ret20), float(a)
+
+
+def test_gates_off_by_default_and_in_reason(monkeypatch):
+    _inject(monkeypatch, [43.0, 39.5, 41.0])
+    df = _df(_base() + ALERT)
+    base = build_strategy("gfs", _cfg("gfs", alert_mode="patterns")).entry_signal(_ctx(df))
+    assert base is not None and "20-day return" not in base.reason          # keys absent = off
+    ret20, atr_pct = _ret20_atr(df)
+    sig = build_strategy("gfs", _cfg("gfs", alert_mode="patterns", max_ret20_pct=ret20 + 0.5,
+                                     min_atr_pct=atr_pct - 0.1)).entry_signal(_ctx(df))
+    assert sig is not None
+    assert f"20-day return {ret20:+.1f}%" in sig.reason and "ATR " in sig.reason
+
+
+def test_max_ret20_blocks_a_shallow_pullback(monkeypatch):
+    _inject(monkeypatch, [43.0, 39.5, 41.0])
+    df = _df(_base() + ALERT)
+    ret20, _ = _ret20_atr(df)
+    s = build_strategy("gfs", _cfg("gfs", alert_mode="patterns", max_ret20_pct=ret20 - 0.5))
+    assert s.entry_signal(_ctx(df)) is None
+    assert build_strategy("gfs", _cfg("gfs", alert_mode="patterns", max_ret20_pct=None)).entry_signal(_ctx(df)) is not None
+
+
+def test_min_atr_blocks_a_quiet_stock(monkeypatch):
+    _inject(monkeypatch, [43.0, 39.5, 41.0])
+    df = _df(_base() + ALERT)
+    _, atr_pct = _ret20_atr(df)
+    assert build_strategy("gfs", _cfg("gfs", alert_mode="patterns", min_atr_pct=atr_pct + 0.1)).entry_signal(_ctx(df)) is None
+    assert build_strategy("agfs", _cfg("agfs", min_atr_pct=999.0)).entry_signal(_ctx(df)) is None   # whole family
+
+
+# ---- 2026-12-25: classic exit (always at target 1, RSI target only) and stop buffer -----------
+def test_target1_always_exits_even_on_bullish_bar(monkeypatch):
+    _inject(monkeypatch, [55.0, 62.0])
+    df = _df(_base() + ALERT)                                   # bullish engulfing bar, RSI 62
+    s = build_strategy("gfs", _cfg_exit("gfs", target1_exit="always"))
+    pos = _pos(df, len(df) - 5, 100.0)
+    sig = s.exit_signal(_ctx(df), pos)
+    assert sig is not None and sig.reason.startswith("target 1: daily RSI 62.0 >= 60")
+
+
+def test_price_targets_off_ignores_swing_high(monkeypatch):
+    _inject(monkeypatch, [55.0, 58.0])                          # RSI below 60
+    df = _df(_base() + ALERT)
+    hi = float(df["high"].iloc[-1])
+    on = build_strategy("gfs", _cfg_exit("gfs", target1_exit="always"))
+    pos = _pos(df, len(df) - 5, 100.0, target=hi - 1.0)         # price target already reached
+    assert on.exit_signal(_ctx(df), pos) is not None
+    off = build_strategy("gfs", _cfg_exit("gfs", target1_exit="always", price_targets=False))
+    pos2 = _pos(df, len(df) - 5, 100.0, target=hi - 1.0)
+    assert off.exit_signal(_ctx(df), pos2) is None              # only the RSI target counts
+    assert "sell the whole position" in off.describe_exit() and off.exit_plan(
+        type("S", (), {"meta": {}})())[1] is None
+
+
+def test_stop_buffer_atr_widens_the_stop(monkeypatch):
+    from trader.core.indicators import atr
+    _inject(monkeypatch, [43.0, 39.5, 41.0])
+    df = _df(_base() + ALERT)
+    base = build_strategy("gfs", _cfg("gfs", alert_mode="patterns")).entry_signal(_ctx(df))
+    wide = build_strategy("gfs", _cfg("gfs", alert_mode="patterns", stop_buffer_atr=0.5)).entry_signal(_ctx(df))
+    a14 = float(atr(df["high"], df["low"], df["close"], 14).iloc[-1])
+    assert wide.stop == pytest.approx(base.stop - 0.5 * a14)
+    assert "- 0.5 ATR" in wide.reason
+    assert build_strategy("gfs", _cfg("gfs", alert_mode="patterns", stop_buffer_atr=50, max_stop_pct=10)
+                          ).entry_signal(_ctx(df)) is None      # max_stop_pct checked after the buffer

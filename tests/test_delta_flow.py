@@ -20,6 +20,9 @@ class _Src:
         v = self.vals.get((sym, day))
         return None if v is None else {"delta_pct": v, "delta": int(v * 100)}
 
+    def get_window(self, sym, days):
+        return self.get(sym, days[0]) if len(days) == 1 else None
+
 
 def _f(vals, **cfg):
     f = build_filter("delta_flow", {"enabled": True, "mode": "filter", "min_delta_pct": 10.0,
@@ -32,8 +35,8 @@ def _sig(sym="ABC", day="2026-12-22"):
     return Signal(sym, "gfs", "ENTRY", day, "test", stop=90.0, ref_price=100.0)
 
 
-def _ctx(day=date(2026, 12, 23)):
-    idx = pd.bdate_range(end=pd.Timestamp(day), periods=5)
+def _ctx(day=date(2026, 12, 23), n=10):
+    idx = pd.bdate_range(end=pd.Timestamp(day), periods=n)
     return SymbolContext("ABC", pd.DataFrame({"open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}, index=idx),
                          day, None)
 
@@ -78,3 +81,36 @@ def test_disabled_and_config_file():
     assert cfg["enabled"] is False and cfg["mode"] in ("filter", "rank")
     f = build_filter("delta_flow", cfg)
     assert f.evaluate(_sig(), _ctx()).passed and f.max_score() == 0.0
+
+
+class _WinSrc:
+    def __init__(self):
+        self.asked = []
+
+    def get_window(self, sym, days):
+        self.asked.append(list(days))
+        return {"delta_pct": 15.0 if len(days) == 5 else -20.0, "delta": 1}
+
+
+def test_weekly_strategy_uses_its_delta_days():
+    from trader.filters.delta_flow import session_days
+    f = build_filter("delta_flow", {"enabled": True, "mode": "filter", "min_delta_pct": 10.0})
+    f._source, f._source_ready = _WinSrc(), True
+    f.bind_strategy_cfgs({"weekly_rsi_sma20": {"delta_days": 5}, "gfs": {}})
+    ctx = _ctx(date(2026, 12, 23))                     # 10 business days ending 23 Dec
+    wk = Signal("ABC", "weekly_rsi_sma20", "ENTRY", "2026-12-22", "t")
+    r = f.evaluate(wk, ctx)
+    assert r.passed and "over 5 days to 2026-12-22" in r.reason
+    assert f._source.asked[-1] == session_days(ctx.daily, date(2026, 12, 22), 5)
+    assert f._source.asked[-1][-1] == date(2026, 12, 22) and len(f._source.asked[-1]) == 5   # no trigger day
+    d1 = Signal("ABC", "gfs", "ENTRY", "2026-12-22", "t")
+    assert not f.evaluate(d1, ctx).passed and f._source.asked[-1] == [date(2026, 12, 22)]
+
+
+def test_session_days_edges():
+    from trader.filters.delta_flow import session_days, window_days
+    ctx = _ctx(date(2026, 12, 23))
+    assert session_days(ctx.daily, date(2026, 12, 23), 3) == [date(2026, 12, 21), date(2026, 12, 22), date(2026, 12, 23)]
+    assert session_days(ctx.daily, date(2026, 12, 23), 50) == []        # not enough bars -> no data
+    assert session_days(ctx.daily, date(2026, 12, 24), 2) == []         # signal day not in the bars
+    assert window_days(None) == 1 and window_days({"delta_days": "x"}) == 1 and window_days({"delta_days": 5}) == 5

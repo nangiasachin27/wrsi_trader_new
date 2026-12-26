@@ -185,8 +185,18 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
             athr = ath_info(dfa, pre, ath_pct)
         dlt = {}
         if delta:
-            dv = delta_source.get(o.symbol, asof) if delta_source is not None else None
-            dlt = {"delta": dv["delta"] if dv else None, "delta_pct": dv["delta_pct"] if dv else None}
+            from trader.filters.delta_flow import session_days, window_days
+            n_d = window_days(strat.cfg)
+            dv = None
+            if delta_source is not None:
+                try:
+                    dd = provider.get_daily(o.symbol, asof)
+                except Exception:                           # noqa: BLE001
+                    dd = None
+                days = session_days(dd, asof, n_d)
+                dv = delta_source.get_window(o.symbol, days) if days else None
+            dlt = {"delta": dv["delta"] if dv else None, "delta_pct": dv["delta_pct"] if dv else None,
+                   "delta_days": n_d}
         rows.append({"rank": rk, "symbol": o.symbol, "strategy": o.strategy, "score": round(float(sc), 3),
                      "age": (f"{AGE_LOOKBACK}+" if capped else ag) if ag is not None else None,
                      "first_seen": first_day.isoformat() if first_day else None,
@@ -243,7 +253,8 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
         miss = int(cands["delta"].isna().sum())
         print("delta = ESTIMATED volume delta of the signal day from 1-minute candles (volume of minutes that "
               "closed up minus minutes that closed down, in shares); delta_pct = delta / day's volume x 100 "
-              "(-100..+100, comparable across stocks). + = buying pressure, - = selling pressure. Not true "
+              "(-100..+100, comparable across stocks). delta_days = sessions added up (the strategy's "
+              "delta_days: 1 = signal day, 5 = its week). + = buying pressure, - = selling pressure. Not true "
               "bid/ask delta, and not yet tested as a predictor"
               + (f". {miss} candidate(s) without a value (no UPSTOX_ACCESS_TOKEN, no minute data, or the "
                  f"day's candles not final yet)" if miss else ""))
@@ -254,7 +265,7 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
         cols = ["rank", "symbol", "strategy", "score"] + \
             (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
             (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
-            (["delta", "delta_pct"] if "delta" in cands.columns else []) + \
+            (["delta", "delta_pct", "delta_days"] if "delta" in cands.columns else []) + \
             ["signal_close", "entry_min", "stop", "risk_pct", "target", "target_pct", "qty", "value",
              "exit_mechanism"]
         show = cands[cols].copy()
