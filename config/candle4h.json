@@ -1,0 +1,22 @@
+{
+  "_note": "4h candle swing strategy (2026-12-26, user's rules; open points settled as suggested the same day). Used only by scripts/standalone/candle4h_backtest.py. 4h candles are built from 30-minute bars: 09:15-13:15 and 13:15-15:30. move = close / open - 1, green candles only.",
+  "alert": {"min_move_pct": 1.0, "max_move_pct": 3.0},
+  "entry": {
+    "_note": "trigger 'close' = buy when price goes above the alert candle's close (user's rule); 'high' = above its high. valid_candles = 4h candles the order stays open; it is cancelled if price first touches the alert low.",
+    "trigger": "close", "valid_candles": 3
+  },
+  "selection": {
+    "_note": "Alert close above the daily SMAs, alert volume vs the average of the same 4h slot on the previous days, then the strongest rank_days return first. All daily values are from the day before the alert.",
+    "sma_days": [50, 200], "min_volume_x": 1.5, "volume_days": 20, "rank_days": 63
+  },
+  "exit": {
+    "_note": "Stop = alert low, exit when touched. A later candle that moves more than trail_move_pct raises the stop to its low (never lowers it). At partial_r x the first risk, partial_pct % of the shares are sold, once.",
+    "trail_move_pct": 1.0, "partial_r": 4.0, "partial_pct": 50.0
+  },
+  "size": {
+    "_note": "% of current equity. An add is bought at the next open after a candle that raised the stop.",
+    "first_pct": 10.0, "add_pct": 5.0, "max_adds": 2, "min_notional": 15000
+  },
+  "capital": 1000000,
+  "slippage_bps": 10
+}

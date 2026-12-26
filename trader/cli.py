@@ -86,8 +86,8 @@ def _scan(a, s, d: date) -> None:
     ds = None
     if not a.no_div_shift:
         syms = sorted({x for n in enabled for x in s.universe["lists"][s.strategies[n]["universe"]]})
-        ds = divergence_shift_list(s, provider, d, syms)
-        print_divergence_shift(ds, len(syms))
+        ds = divergence_shift_list(s, provider, d, syms, cal)
+        print_divergence_shift(ds, len(syms), cal)
     if a.csv:
         cands.drop(columns=["exit_rules"], errors="ignore").to_csv(a.csv, index=False)
         fpath = str(Path(a.csv).with_name(Path(a.csv).stem + "_filtered.csv"))

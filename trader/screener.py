@@ -125,35 +125,59 @@ def rsi_divergence(provider, sym: str, asof: date, cfg: dict, cal: TradingCalend
 
 
 def divergence_shift_list(settings: Settings, provider, asof: date, symbols: list[str],
-                          target_r: float = 3.0) -> pd.DataFrame:
+                          calendar: TradingCalendar) -> pd.DataFrame:
     """Every stock in `symbols` (not only the strategies' candidates) with a bullish divergence and an RSI
-    range shift at the same daily low - trader/core/divergence_shift.py. Broken setups are left out."""
-    from trader.core.divergence_shift import divergence_with_shift
+    range shift at the same daily low: the ones to buy next and those of the last 60 sessions still held
+    under the exit rule - trader/core/divergence_shift.py."""
+    from trader.core.divergence_shift import open_trades
     cfg, rows = settings.filters.get("rsi_divergence") or {}, []
     for sym in symbols:
         try:
             d = provider.get_daily(sym, asof)
             if d is None or d.empty or d.index[-1].date() != asof:
                 continue
-            x = divergence_with_shift(d, cfg)
+            hits = open_trades(d, cfg, calendar)
         except Exception:                                   # noqa: BLE001 - informational only
             continue
-        if x is None or x.broken:
-            continue
-        px = float(d["close"].iloc[-1])
-        rows.append({"symbol": sym, "age": x.age, "since": x.since, "close": round(px, 2), "stop": x.stop,
-                     "risk_pct": round((px - x.stop) / px * 100, 2),
-                     f"target_{target_r:g}R": round(px + target_r * (px - x.stop), 2), "why": x.describe()})
+        for x, p in hits:
+            rows.append({"symbol": sym, "age": x.age, "since": x.since, "close": round(float(d["close"].iloc[-1]), 2),
+                         "entry": f"{'' if p.entry_known else '~'}{p.entry:.2f}",
+                         "risk_pct": round((p.entry - x.stop) / p.entry * 100, 2), "first_stop": x.stop,
+                         "level_3R": round(p.level_3r, 2), "stop_after_3R": round(p.stop_after_3r, 2),
+                         "stop_now": round(p.stop_now, 2),
+                         "gain_pct": round((float(d["close"].iloc[-1]) / p.entry - 1) * 100, 1), "exit_by": p.exit_by,
+                         "status": p.status, "why": x.describe()})
     out = pd.DataFrame(rows)
     return out if out.empty else out.sort_values(["age", "risk_pct"]).reset_index(drop=True)
 
 
-def print_divergence_shift(df: pd.DataFrame, n_symbols: int) -> None:
-    print(f"\nDIVERGENCE + RANGE SHIFT, daily: {len(df)} of {n_symbols} stocks (whole list, not tied to a strategy)")
-    print("price made a lower low, RSI a higher low, and that RSI low held the 40 level. age 1 = first day (the "
-          "study bought at the next open; older = later entry than tested). Risk and target are from today's "
-          "close. Paper-track: in 2021-26 only 38% of these won")
-    print("  none" if df.empty else df.to_string(index=False))
+def print_divergence_shift(df: pd.DataFrame, n_symbols: int, calendar: TradingCalendar | None = None) -> None:
+    print(f"\nDIVERGENCE + RANGE SHIFT, daily, {n_symbols} stocks (whole list, not tied to a strategy)")
+    print("price made a lower low, RSI a higher low, and that RSI low held the 40 level. Paper-track: most of "
+          "these lose, the winners are bigger")
+    new = df[df["age"] == 1] if not df.empty else df
+    old = df[df["age"] > 1] if not df.empty else df
+    if not df.empty:
+        print("EXIT RULE  1) sell at the next open after a CLOSE below first_stop  2) price reaches level_3R: do "
+              "not sell, raise the stop to stop_after_3R (also on a close)  3) sell what is left on exit_by "
+              "(session 60)")
+        last = max(df["exit_by"])
+        if calendar is not None and calendar.holidays and last[:4] > str(max(calendar.holidays).year):
+            print(f"NOTE: config/holidays.json has no {last[:4]} holidays yet, so exit_by can be a few sessions "
+                  f"early (update it with scripts/fetch_holidays.py)")
+    print(f"\nNEW TODAY - buy at the next open ({len(new)})" + ("" if len(new) else "\n  none"))
+    if len(new):
+        print("entry (~) = today's close. After buying: R = your price - first_stop, 3R level = price + 3 x R, "
+              "stop after 3R = price + R")
+        print(new.drop(columns=["why", "age", "stop_now", "gain_pct", "status"]).to_string(index=False))
+        for r in new.itertuples():
+            print(f"  {r.symbol}: {r.why}" + ("  (an earlier setup of this stock is still open below)"
+                                              if r.symbol in set(old["symbol"]) else ""))
+    print(f"\nSTILL OPEN if bought at the open after 'since' - too late to buy now ({len(old)})"
+          + ("" if len(old) else "\n  none"))
+    if len(old):
+        o = old.assign(sell=old["status"].str.startswith("SELL")).sort_values(["sell", "age"], ascending=[False, True])
+        print(o.drop(columns=["why", "sell", "level_3R", "stop_after_3R"]).to_string(index=False))
 
 
 def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date,
@@ -224,9 +248,10 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
         # 2026-12-26: RSI divergence, settings from config/filters/rsi_divergence.json
         div = rsi_divergence(provider, o.symbol, asof, s.filters.get("rsi_divergence") or {}, calendar)
         try:
-            from trader.core.divergence_shift import divergence_with_shift
-            ds = divergence_with_shift(provider.get_daily(o.symbol, asof), s.filters.get("rsi_divergence") or {})
-            div["div_shift"] = "Yes" if ds is not None and not ds.broken else "No"
+            from trader.core.divergence_shift import divergence_with_shift, exit_plan
+            dd = provider.get_daily(o.symbol, asof)
+            ds = divergence_with_shift(dd, s.filters.get("rsi_divergence") or {})
+            div["div_shift"] = "Yes" if ds is not None and not exit_plan(dd, ds, calendar).closed else "No"
         except Exception:                                       # noqa: BLE001 - informational only
             div["div_shift"] = "-"
         athr = {}
