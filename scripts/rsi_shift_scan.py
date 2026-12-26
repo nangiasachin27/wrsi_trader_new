@@ -18,11 +18,13 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from trader.core.calendar import TradingCalendar
 from trader.core.config import ROOT, load_settings
 from trader.core.price_action import RSI_SHIFTS, PriceAction
 from trader.data.historical import load_csv_dir
@@ -71,7 +73,12 @@ def main() -> None:
     if not syms:
         raise SystemExit("no cached data for any requested symbol - run scripts/fetch_history.py")
     asof = pd.Timestamp(a.date) if a.date else max(data[x].index[-1] for x in syms)
-    stale = [x for x in syms if data[x].loc[:asof].index[-1] < asof] if len(syms) else []
+    later = [x for x in syms if not len(data[x].loc[:asof])]        # listed after --date
+    syms = [x for x in syms if x not in later]
+    if not syms:
+        raise SystemExit(f"no cached bars on or before {asof.date()}")
+    stale = [x for x in syms if data[x].loc[:asof].index[-1] < asof]
+    cal = TradingCalendar({date.fromisoformat(h) for h in s.holidays})
 
     rows = []
     for sym in syms:
@@ -81,16 +88,16 @@ def main() -> None:
         for k in kinds:
             ev = PriceAction.rsi_shift(df, k, a.timeframe, min_beyond=a.min_beyond, band=a.band,
                                        tolerance=tol[k], max_age=a.max_age, recent=a.recent,
-                                       include_partial=a.include_partial)
+                                       include_partial=a.include_partial, calendar=cal)
             if ev:
                 rows.append({"symbol": sym, "kind": k, "level": int(ev.level), "rsi_now": ev.rsi,
                              "cross": ev.cross_date, "retest": ev.retest_date, "retest_rsi": ev.retest_rsi,
-                             "turned": ev.turned_date, "close": round(float(df["close"].iloc[-1]), 2),
+                             "turned": ev.turned_date, "close": round(float(df["close"].loc[:ev.bar_date].iloc[-1]), 2),
                              "bar": ev.bar_date})
 
     print(f"RSI shift scan  as of {asof.date()}  timeframe={a.timeframe}  kinds={','.join(kinds)}")
     print(f"  {len(syms)} symbols scanned ({len(missing)} without cached data, {len(stale)} with no bar on "
-          f"{asof.date()})  tolerance={ {k: tol[k] for k in kinds} }  band={a.band}  recent={a.recent}")
+          f"{asof.date()}, {len(later)} not listed yet)  tolerance={ {k: tol[k] for k in kinds} }  band={a.band}  recent={a.recent}")
     if stale and len(stale) > len(syms) / 2:
         print(f"  WARNING: most symbols have no {asof.date()} bar - cache looks stale "
               f"(run scripts/fetch_history.py)")

@@ -95,3 +95,31 @@ def test_per_kind_tolerance(monkeypatch):
     assert PriceAction.rsi_shifts(df)["strong_bullish"] is None
     got = PriceAction.rsi_shifts(df, tolerance={"bullish_range_shift": 2, "strong_bullish": 3})
     assert got["strong_bullish"] is not None and got["strong_bullish"].retest_rsi == 57.5
+
+
+def test_weekly_holiday_week_counts_as_completed_with_a_calendar():
+    from datetime import date
+
+    from trader.core.calendar import TradingCalendar
+    from trader.core.price_action import _tf_bars
+    d = pd.DataFrame({k: 100.0 for k in ("open", "high", "low", "close", "volume")},
+                     index=pd.bdate_range("2026-11-02", "2026-12-24"))
+    hol = TradingCalendar({date(2026, 12, 25)})
+    assert _tf_bars(d, "weekly", False).index[-1] == pd.Timestamp("2026-12-18")
+    assert _tf_bars(d, "weekly", False, hol).index[-1] == pd.Timestamp("2026-12-25")
+    assert _tf_bars(d.loc[:"2026-12-23"], "weekly", False, hol).index[-1] == pd.Timestamp("2026-12-18")
+
+
+def test_scan_works_for_a_date_before_some_stocks_were_listed(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+    for sym, start in (("RELIANCE", "2020-01-01"), ("TCS", "2026-01-01")):
+        ix = pd.bdate_range(start, "2026-12-24", name="date")
+        pd.DataFrame({k: 100.0 + pd.Series(range(len(ix)), index=ix) % 7 for k in ("open", "high", "low", "close", "volume")},
+                     index=ix).to_csv(tmp_path / f"{sym}.csv")
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(root / "scripts" / "rsi_shift_scan.py"), "--symbols", "RELIANCE,TCS",
+                        "--date", "2025-06-02", "--data-dir", str(tmp_path)], capture_output=True, text=True, cwd=root)
+    assert r.returncode == 0, r.stderr
+    assert "1 symbols scanned" in r.stdout and "1 not listed yet" in r.stdout

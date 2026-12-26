@@ -87,13 +87,16 @@ class RSIShift:
         return "bullish" if self.kind in ("bullish_range_shift", "strong_bullish") else "bearish"
 
 
-def _tf_bars(daily: pd.DataFrame, timeframe: str, include_partial: bool) -> pd.DataFrame:
+def _tf_bars(daily: pd.DataFrame, timeframe: str, include_partial: bool, calendar=None) -> pd.DataFrame:
     if timeframe not in ("daily", "weekly"):
         raise ValueError(f"timeframe must be 'daily' or 'weekly', got {timeframe!r}")
     bars = candles_for_timeframe(daily, timeframe)
     if timeframe == "weekly" and not include_partial and len(bars) and len(daily):
-        if bars.index[-1].normalize() > pd.Timestamp(daily.index[-1]).normalize():
-            bars = bars.iloc[:-1]                         # the current week is not finished
+        last = pd.Timestamp(daily.index[-1])
+        # unfinished week - unless a TradingCalendar says the rest of it is holidays (Thu 24 Dec 2026)
+        if bars.index[-1].normalize() > last.normalize() and \
+                not (calendar is not None and calendar.is_week_end(last.date())):
+            bars = bars.iloc[:-1]
     return bars
 
 
@@ -102,13 +105,14 @@ class PriceAction:
     @staticmethod
     def rsi_shift(daily: pd.DataFrame, kind: str, timeframe: str = "daily", *, period: int = 14,
                   min_beyond: int = 2, band: float = 3.0, tolerance: float = 1.0, max_age: int = 30,
-                  recent: int = 5, include_partial: bool = False) -> RSIShift | None:
+                  recent: int = 5, include_partial: bool = False, calendar=None) -> RSIShift | None:
         """Has the stock just done this RSI range shift? Returns the most recent qualifying event,
         or None.
 
         kind         bullish_range_shift (at 40, up) | strong_bullish (60, up) |
                      bearish_range_shift (60, down) | strong_bearish (40, down)
         timeframe    "daily" or "weekly" (completed W-FRI weeks unless include_partial)
+        calendar     TradingCalendar: a week whose remaining days are holidays counts as completed
         min_beyond   RSI must have been beyond the level (below it for "up") for at least this many
                      consecutive bars right before the cross
         band         the retest: RSI comes back to within `band` points of the level ...
@@ -123,7 +127,7 @@ class PriceAction:
         if kind not in RSI_SHIFTS:
             raise ValueError(f"kind must be one of {sorted(RSI_SHIFTS)}, got {kind!r}")
         level, direction = RSI_SHIFTS[kind]
-        bars = _tf_bars(daily, timeframe, include_partial)
+        bars = _tf_bars(daily, timeframe, include_partial, calendar)
         if len(bars) < period * 3:
             return None
         r = rsi(bars["close"], period).to_numpy(dtype=float)

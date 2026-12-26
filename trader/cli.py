@@ -39,7 +39,7 @@ def _scan(a, s, d: date) -> None:
     import pandas as pd
 
     from trader.data.historical import HistoricalProvider
-    from trader.screener import parse_money, print_scan, run_scan
+    from trader.screener import divergence_shift_list, parse_money, print_divergence_shift, print_scan, run_scan
     if not a.verbose:
         logging.getLogger().setLevel(logging.WARNING)        # the scan's own EOD log is noisy
     cal = TradingCalendar({date.fromisoformat(h) for h in s.holidays})
@@ -83,12 +83,21 @@ def _scan(a, s, d: date) -> None:
     pt = s.risk["per_trade"]
     print_scan(d, cands, filt, enabled, capital, wide=a.wide,
                risk_pct=pt["risk_pct_of_base"], max_pos_pct=pt["max_position_pct_of_base"])
+    ds = None
+    if not a.no_div_shift:
+        syms = sorted({x for n in enabled for x in s.universe["lists"][s.strategies[n]["universe"]]})
+        ds = divergence_shift_list(s, provider, d, syms)
+        print_divergence_shift(ds, len(syms))
     if a.csv:
         cands.drop(columns=["exit_rules"], errors="ignore").to_csv(a.csv, index=False)
         fpath = str(Path(a.csv).with_name(Path(a.csv).stem + "_filtered.csv"))
         (filt if not filt.empty else pd.DataFrame(columns=["symbol", "strategy", "blocked_by", "reason"])
          ).to_csv(fpath, index=False)
         print(f"\nsaved {a.csv} and {fpath}")
+        if ds is not None and not ds.empty:
+            dpath = str(Path(a.csv).with_name(Path(a.csv).stem + "_div_shift.csv"))
+            ds.to_csv(dpath, index=False)
+            print(f"saved {dpath}")
 
 
 def main() -> None:
@@ -123,6 +132,8 @@ def main() -> None:
     ap.add_argument("--no-ath", action="store_true", help="scan: skip the all-time-high check")
     ap.add_argument("--no-delta", action="store_true",
                     help="scan: skip the volume-delta estimate (1-minute candles from Upstox)")
+    ap.add_argument("--no-div-shift", action="store_true",
+                    help="scan: skip the 'divergence + range shift' list of the whole universe")
     ap.add_argument("--capital", help="scan: size suggestions for this much money, e.g. 500000, 5L, 2.5cr "
                                       "(default: capital.base_capital in risk_config.json)")
     ap.add_argument("--allow-stale", action="store_true",

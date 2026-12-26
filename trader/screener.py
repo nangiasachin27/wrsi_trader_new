@@ -124,6 +124,38 @@ def rsi_divergence(provider, sym: str, asof: date, cfg: dict, cal: TradingCalend
             "div_detail": "; ".join(d.describe() for d in res.values() if d.kind != "none")}
 
 
+def divergence_shift_list(settings: Settings, provider, asof: date, symbols: list[str],
+                          target_r: float = 3.0) -> pd.DataFrame:
+    """Every stock in `symbols` (not only the strategies' candidates) with a bullish divergence and an RSI
+    range shift at the same daily low - trader/core/divergence_shift.py. Broken setups are left out."""
+    from trader.core.divergence_shift import divergence_with_shift
+    cfg, rows = settings.filters.get("rsi_divergence") or {}, []
+    for sym in symbols:
+        try:
+            d = provider.get_daily(sym, asof)
+            if d is None or d.empty or d.index[-1].date() != asof:
+                continue
+            x = divergence_with_shift(d, cfg)
+        except Exception:                                   # noqa: BLE001 - informational only
+            continue
+        if x is None or x.broken:
+            continue
+        px = float(d["close"].iloc[-1])
+        rows.append({"symbol": sym, "age": x.age, "since": x.since, "close": round(px, 2), "stop": x.stop,
+                     "risk_pct": round((px - x.stop) / px * 100, 2),
+                     f"target_{target_r:g}R": round(px + target_r * (px - x.stop), 2), "why": x.describe()})
+    out = pd.DataFrame(rows)
+    return out if out.empty else out.sort_values(["age", "risk_pct"]).reset_index(drop=True)
+
+
+def print_divergence_shift(df: pd.DataFrame, n_symbols: int) -> None:
+    print(f"\nDIVERGENCE + RANGE SHIFT, daily: {len(df)} of {n_symbols} stocks (whole list, not tied to a strategy)")
+    print("price made a lower low, RSI a higher low, and that RSI low held the 40 level. age 1 = first day (the "
+          "study bought at the next open; older = later entry than tested). Risk and target are from today's "
+          "close. Paper-track: in 2021-26 only 38% of these won")
+    print("  none" if df.empty else df.to_string(index=False))
+
+
 def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date,
              strategies: list[str] | None = None,
              capital: float | None = None, age: bool = True, ath: bool = False,
@@ -191,6 +223,12 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
             if age else (None, None, None, False)
         # 2026-12-26: RSI divergence, settings from config/filters/rsi_divergence.json
         div = rsi_divergence(provider, o.symbol, asof, s.filters.get("rsi_divergence") or {}, calendar)
+        try:
+            from trader.core.divergence_shift import divergence_with_shift
+            ds = divergence_with_shift(provider.get_daily(o.symbol, asof), s.filters.get("rsi_divergence") or {})
+            div["div_shift"] = "Yes" if ds is not None and not ds.broken else "No"
+        except Exception:                                       # noqa: BLE001 - informational only
+            div["div_shift"] = "-"
         athr = {}
         if ath:
             try:
@@ -269,7 +307,8 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
                  f"or fetch failed) - their high is only since {part['ath_since'].min()}"))
     if not cands.empty and "div_D" in cands.columns:
         print("div_D / div_W / div_M = RSI divergence on the daily / weekly / monthly chart (completed bars): "
-              "Bearish = price higher high, RSI lower high; Bullish = price lower low, RSI higher low")
+              "Bearish = price higher high, RSI lower high; Bullish = price lower low, RSI higher low. "
+              "div_shift = Yes: a bullish daily divergence and an RSI range shift at 40 on the same low (rare)")
         for r in cands[cands["div_detail"].astype(bool)].itertuples():
             print(f"  {r.symbol}: {r.div_detail}")
     if not cands.empty and "delta" in cands.columns:
@@ -286,7 +325,7 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
         print("  none")
     else:
         cols = ["rank", "symbol", "strategy", "score"] + \
-            [c for c in DIV_COLS.values() if c in cands.columns] + \
+            [c for c in (*DIV_COLS.values(), "div_shift") if c in cands.columns] + \
             (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
             (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
             (["delta", "delta_pct", "delta_days"] if "delta" in cands.columns else []) + \
