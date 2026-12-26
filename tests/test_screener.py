@@ -11,7 +11,7 @@ import pandas as pd
 from trader.core.calendar import TradingCalendar
 from trader.core.config import ROOT, load_settings
 from trader.data.historical import HistoricalProvider
-from trader.screener import run_scan
+from trader.screener import print_scan, run_scan
 
 S = load_settings()
 
@@ -251,3 +251,30 @@ def test_scan_reports_delta_columns():
         assert (r.delta == 600) == r.symbol.endswith("0")
         assert r.delta_days == (5 if r.strategy == "weekly_rsi_sma20" else 1)   # its config: delta_days 5
     assert "delta" not in run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4))[0].columns
+
+
+def test_divergence_columns_per_timeframe(monkeypatch):
+    from trader import screener
+    from trader.core import divergence as dv
+
+    class _P:
+        def get_daily(self, sym, asof):
+            return None
+
+    monkeypatch.setattr(dv, "detect_all", lambda df, tfs, cfg, cal: {
+        "D": dv.Divergence("none", "D"), "W": dv.Divergence("bearish", "W", "highs", "a", "b", 1, 2, 70, 60, 5),
+        "M": dv.Divergence("none", "M", enough_data=False)})
+    r = screener.rsi_divergence(_P(), "X", date(2026, 12, 4), {})
+    assert (r["div_D"], r["div_W"], r["div_M"]) == ("None", "Bearish", "-")
+    assert r["div_detail"].startswith("W: bearish (price high 1.00 -> 2.00")
+
+
+def test_scan_has_divergence_columns_and_prints_them(capsys):
+    data, idx = _data()
+    cal = TradingCalendar(set(), trading_days=[t.date() for t in idx] + [date(2026, 12, 7)])
+    cands, filt = run_scan(_settings(data), HistoricalProvider(data), cal, date(2026, 12, 4))
+    for c in ("div_D", "div_W", "div_M"):
+        assert set(cands[c]) <= {"Bullish", "Bearish", "None", "-"}
+    print_scan(date(2026, 12, 4), cands, filt, ["x"], 1e6)
+    table = capsys.readouterr().out.split("CANDIDATE(S)")[1]
+    assert "div_D" in table and "div_W" in table and "div_M" in table and "div_detail" not in table

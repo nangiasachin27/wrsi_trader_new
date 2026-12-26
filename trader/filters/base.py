@@ -169,6 +169,7 @@ def build_filter(name: str, cfg: dict) -> Filter:
     import trader.filters.sentiment      # noqa: F401
     import trader.filters.regime_exposure  # noqa: F401
     import trader.filters.delta_flow     # noqa: F401
+    import trader.filters.rsi_divergence  # noqa: F401
     if name not in REGISTRY:
         raise KeyError(f"No filter class registered for config '{name}'. Known: {list(REGISTRY)}")
     return REGISTRY[name](cfg)

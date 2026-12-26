@@ -1,0 +1,37 @@
+{
+  "_note": "RSI divergence (2026-12-26). bearish = price higher high + RSI lower high; bullish = price lower low + RSI higher low. mode 'filter' blocks an entry if any timeframe shows a kind not in allow; mode 'rank' only scores (bullish 1, none 0.5, bearish 0). timeframes: any of D, W, M (completed bars only). bullish_rule: 'lows' (standard), 'highs' (price lower high + RSI higher high) or 'both'. min_rsi_diff = RSI points the two swings must differ by. timeframe_params overrides swing_k / min_gap / max_gap / max_age per timeframe, in bars. Off by default; the screener's div_D / div_W / div_M columns use these settings (all three charts, whatever timeframes says) even when the filter is off.",
+  "enabled": false,
+  "mode": "filter",
+  "timeframes": [
+    "D",
+    "W"
+  ],
+  "allow": [
+    "bullish",
+    "none"
+  ],
+  "bullish_rule": "lows",
+  "rsi_period": 14,
+  "min_price_pct": 0.0,
+  "min_rsi_diff": 2.0,
+  "timeframe_params": {
+    "D": {
+      "swing_k": 3,
+      "min_gap": 5,
+      "max_gap": 60,
+      "max_age": 10
+    },
+    "W": {
+      "swing_k": 2,
+      "min_gap": 3,
+      "max_gap": 30,
+      "max_age": 6
+    },
+    "M": {
+      "swing_k": 2,
+      "min_gap": 2,
+      "max_gap": 18,
+      "max_age": 4
+    }
+  }
+}

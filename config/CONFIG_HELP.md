@@ -509,6 +509,19 @@ Buying vs selling pressure on the signal day, estimated from Upstox 1-minute can
 
 Needs `UPSTOX_ACCESS_TOKEN`. Each candidate-day is fetched once and cached in `data_cache/_delta/`, so the first backtest over a period is slow (one API call per candidate-day) and later runs are fast.
 
+### rsi_divergence.json — price swings vs RSI swings (2026-12-26)
+Bearish: price higher high, RSI lower high. Bullish: price lower low, RSI higher low. Swings are confirmed after `swing_k` closed bars; the running week/month is not used. Code: `trader/core/divergence.py`; standalone scan: `scripts/standalone/rsi_divergence.py`; screener columns: `div_D`, `div_W`, `div_M` (Bullish / Bearish / None; always all three charts, whatever `timeframes` says).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turn on per run with `--set rsi_divergence.enabled=true`. |
+| `mode` | `"filter"` | `filter` blocks; `rank` only scores (bullish 1, none 0.5, bearish 0). |
+| `timeframes` | `["D","W"]` | Any of `D`, `W`, `M`. In `filter` mode every one must be allowed. |
+| `allow` | `["bullish","none"]` | Kinds that may be bought. `["bullish"]` = bullish divergence required. |
+| `bullish_rule` | `"lows"` | `lows` (standard), `highs` (price lower high, RSI higher high) or `both`. |
+| `min_rsi_diff` / `min_price_pct` | `2` / `0` | Smallest RSI-point and price-% difference between the two swings. |
+| `timeframe_params` | see file | Per timeframe, in bars: `swing_k`, `min_gap`, `max_gap` (between swings), `max_age` (of the second swing). |
+
 ### regime_exposure.json — fewer slots for new entries in a bear regime (index signal)
 Current: **disabled** (tested Nov 2026: worse with equity sizing). Never gates candidates.
 | Key | Values | Current | Meaning |

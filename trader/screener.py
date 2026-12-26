@@ -109,6 +109,21 @@ def parse_money(text: str) -> float:
     return v
 
 
+DIV_COLS = {"D": "div_D", "W": "div_W", "M": "div_M"}      # daily / weekly / monthly
+
+
+def rsi_divergence(provider, sym: str, asof: date, cfg: dict, cal: TradingCalendar | None = None) -> dict:
+    """RSI divergence columns: div_D, div_W, div_M = Bullish / Bearish / None per chart ("-" = not
+    enough data); div_detail = the two swings behind each reading (CSV only)."""
+    from trader.core.divergence import detect_all
+    try:
+        res = detect_all(provider.get_daily(sym, asof), list(DIV_COLS), cfg, cal)
+    except Exception:                                       # noqa: BLE001 - informational only
+        return {**{c: "-" for c in DIV_COLS.values()}, "div_detail": ""}
+    return {**{DIV_COLS[t]: d.kind.capitalize() if d.enough_data else "-" for t, d in res.items()},
+            "div_detail": "; ".join(d.describe() for d in res.values() if d.kind != "none")}
+
+
 def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date,
              strategies: list[str] | None = None,
              capital: float | None = None, age: bool = True, ath: bool = False,
@@ -174,6 +189,8 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
         # the list for that many sessions and the entry is getting stale
         ag, first_day, first_close, capped = signal_age(strat, o.symbol, provider, calendar, asof) \
             if age else (None, None, None, False)
+        # 2026-12-26: RSI divergence, settings from config/filters/rsi_divergence.json
+        div = rsi_divergence(provider, o.symbol, asof, s.filters.get("rsi_divergence") or {}, calendar)
         athr = {}
         if ath:
             try:
@@ -201,6 +218,7 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
                      "age": (f"{AGE_LOOKBACK}+" if capped else ag) if ag is not None else None,
                      "first_seen": first_day.isoformat() if first_day else None,
                      "run_pct": round((close / first_close - 1) * 100, 2) if first_close and close else None,
+                     **div,
                      "signal_close": round(close, 2), "entry_min": round(ref, 2) if emin else None,
                      "stop": round(stop, 2),
                      "risk_pct": round((ref - stop) / ref * 100, 2) if ref > 0 and stop else None,
@@ -249,13 +267,18 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
               + ("" if part.empty else
                  f". WARNING: {len(part)} candidate(s) checked against the cache only (no UPSTOX_ACCESS_TOKEN "
                  f"or fetch failed) - their high is only since {part['ath_since'].min()}"))
+    if not cands.empty and "div_D" in cands.columns:
+        print("div_D / div_W / div_M = RSI divergence on the daily / weekly / monthly chart (completed bars): "
+              "Bearish = price higher high, RSI lower high; Bullish = price lower low, RSI higher low")
+        for r in cands[cands["div_detail"].astype(bool)].itertuples():
+            print(f"  {r.symbol}: {r.div_detail}")
     if not cands.empty and "delta" in cands.columns:
         miss = int(cands["delta"].isna().sum())
         print("delta = ESTIMATED volume delta of the signal day from 1-minute candles (volume of minutes that "
               "closed up minus minutes that closed down, in shares); delta_pct = delta / day's volume x 100 "
               "(-100..+100, comparable across stocks). delta_days = sessions added up (the strategy's "
               "delta_days: 1 = signal day, 5 = its week). + = buying pressure, - = selling pressure. Not true "
-              "bid/ask delta, and not yet tested as a predictor"
+              "bid/ask delta. Information only: on gfs signals of 2022-26 a higher delta did not give better trades"
               + (f". {miss} candidate(s) without a value (no UPSTOX_ACCESS_TOKEN, no minute data, or the "
                  f"day's candles not final yet)" if miss else ""))
     print(f"\n{len(cands)} CANDIDATE(S)")
@@ -263,6 +286,7 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
         print("  none")
     else:
         cols = ["rank", "symbol", "strategy", "score"] + \
+            [c for c in DIV_COLS.values() if c in cands.columns] + \
             (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
             (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
             (["delta", "delta_pct", "delta_days"] if "delta" in cands.columns else []) + \
