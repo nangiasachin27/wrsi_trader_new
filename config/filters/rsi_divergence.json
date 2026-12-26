@@ -1,6 +1,8 @@
 {
   "_note": "RSI divergence (2026-12-26). bearish = price higher high + RSI lower high; bullish = price lower low + RSI higher low. mode 'filter' blocks an entry if any timeframe shows a kind not in allow; mode 'rank' only scores (bullish 1, none 0.5, bearish 0). timeframes: any of D, W, M (completed bars only). bullish_rule: 'lows' (standard), 'highs' (price lower high + RSI higher high) or 'both'. min_rsi_diff = RSI points the two swings must differ by. timeframe_params overrides swing_k / min_gap / max_gap / max_age per timeframe, in bars. Off by default; the screener's div_D / div_W / div_M columns use these settings (all three charts, whatever timeframes says) even when the filter is off.",
   "enabled": false,
+  "_screener_order": "2026-12-26: strategies whose screener list is ordered (column pick), with the rule. 'bullish' = 1 PREFER for a bullish divergence on D or W with bearish on neither (or div_shift Yes), 3 SKIP for bearish on D or W, else 2 OK. 'all_three' = 1 PREFER only for no bearish + bullish + range_shift Yes, else 2 OK, never SKIP. Display only, the engine is not affected. Tested 2021-26: helped gfs ('bullish'); agfs 'all_three' promising on 77 trades; not useful for the other strategies.",
+  "screener_order": {"gfs": "bullish", "agfs": "all_three"},
   "mode": "filter",
   "timeframes": [
     "D",

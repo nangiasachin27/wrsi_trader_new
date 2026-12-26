@@ -124,6 +124,61 @@ def rsi_divergence(provider, sym: str, asof: date, cfg: dict, cal: TradingCalend
             "div_detail": "; ".join(d.describe() for d in res.values() if d.kind != "none")}
 
 
+PREFER, OKAY, SKIP = "1 PREFER", "2 OK", "3 SKIP"
+DIV_NOTES = {      # what the 2021-26 study says about each strategy's list (claude/divergence-as-ranking-test.md)
+    "gfs": "list is ordered by pick: take 1 PREFER first (bullish divergence, no bearish), then 2 OK, leave out "
+           "3 SKIP (bearish on D or W). 2021-26: skipping bearish helped, bullish first added a little; not proven",
+    "agfs": "1 PREFER = all three: no bearish + bullish divergence (D or W) + range_shift Yes (RSI holding 60). "
+            "Rare, about once a month; 77 trades in 2021-26 averaged +3.4% against +1.8%, not proven. A bearish D "
+            "or W alone is no reason to skip; div_M Bearish is a weak warning",
+    "weekly_rsi_sma20": "between similar stocks prefer the one whose div_W is not Bearish; ignore div_D and div_M",
+    "breakout_trend": "a recent div_shift = Yes is a small plus; do not choose by divergence otherwise",
+    "new_high_momentum": "do not move bullish-divergence stocks up, they did worse; div_D / div_W information only",
+    "sr_reversal": "do not choose by divergence, it made results worse",
+    "pullback_ma": "do not choose by divergence, it made results worse",
+}
+
+
+def pick_label(row: dict, rule: str = "bullish") -> str:
+    """rule 'bullish' (gfs) or 'all_three' (agfs) - see screener_order in config/filters/rsi_divergence.json."""
+    d = (row.get("div_D"), row.get("div_W"))
+    bear, bull = "Bearish" in d, "Bullish" in d
+    if rule == "all_three":
+        return PREFER if bull and not bear and row.get("range_shift") == "Yes" else OKAY
+    if bear:
+        return SKIP
+    return PREFER if bull or row.get("div_shift") == "Yes" else OKAY
+
+
+def order_by_pick(cands: pd.DataFrame, rules: dict[str, str]) -> pd.DataFrame:
+    """Label and re-order the candidates of the strategies in `rules` (best pick first, then the engine's
+    rank). They only swap places among themselves: the rows of every other strategy stay where they are."""
+    names = set(rules) & set(cands["strategy"]) if not cands.empty else set()
+    if not names:
+        return cands
+    out = cands.copy()
+    out.insert(1, "pick", [pick_label(r, rules[r["strategy"]]) if r["strategy"] in names else "-"
+                           for r in out.to_dict("records")])
+    for st in names:
+        at = out.index[out["strategy"] == st]
+        out.loc[at] = out.loc[at].sort_values("pick", kind="stable").to_numpy()
+    return out.infer_objects()
+
+
+def own_range_shift(daily: pd.DataFrame, entry: dict) -> str:
+    """Yes / No: has RSI just done a range shift at the strategy's OWN daily RSI level - below it, crossed
+    above, came back into the strategy's entry zone and turned up within its touch_bars? gfs = 40 (bullish
+    range shift), agfs = 60 (strong bullish). "-" for strategies without such a level."""
+    level = entry.get("daily_rsi_level")
+    if level not in (40, 60):
+        return "-"
+    from trader.core.price_action import PriceAction
+    kind = "bullish_range_shift" if level == 40 else "strong_bullish"
+    ev = PriceAction.rsi_shift(daily, kind, "daily", tolerance=float(entry.get("below", 1)),
+                               band=float(entry.get("above", 3)), recent=int(entry.get("touch_bars", 3)))
+    return "Yes" if ev is not None else "No"
+
+
 def divergence_shift_list(settings: Settings, provider, asof: date, symbols: list[str],
                           calendar: TradingCalendar) -> pd.DataFrame:
     """Every stock in `symbols` (not only the strategies' candidates) with a bullish divergence and an RSI
@@ -252,8 +307,10 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
             dd = provider.get_daily(o.symbol, asof)
             ds = divergence_with_shift(dd, s.filters.get("rsi_divergence") or {})
             div["div_shift"] = "Yes" if ds is not None and not exit_plan(dd, ds, calendar).closed else "No"
+            div["range_shift"] = own_range_shift(dd, strat.cfg.get("entry") or {})
         except Exception:                                       # noqa: BLE001 - informational only
-            div["div_shift"] = "-"
+            div.setdefault("div_shift", "-")
+            div["range_shift"] = "-"
         athr = {}
         if ath:
             try:
@@ -293,6 +350,7 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
     cands = pd.DataFrame(rows)
     if not cands.empty:
         cands = cands.sort_values(["rank", "strategy"], na_position="last").reset_index(drop=True)
+        cands = order_by_pick(cands, (s.filters.get("rsi_divergence") or {}).get("screener_order") or {})
     filt = pd.DataFrame([{"symbol": r["symbol"], "strategy": r["strategy"], "blocked_by": r["filter"],
                           "reason": r["reason"]} for r in journal if r.get("event") == "ENTRY_FILTERED"])
     if not filt.empty:
@@ -313,7 +371,7 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
     if not cands.empty:
         tot = cands["value"].sum()
         print(f"total if all are bought: Rs{tot:,.0f} ({tot / base_capital * 100:.0f}% of the book)"
-              + (" - more than the book: take them in rank order until the money runs out"
+              + (" - more than the book: take them from the top of the list until the money runs out"
                  if tot > base_capital else ""))
         zero = int((cands["qty"] == 0).sum())
         if zero:
@@ -333,7 +391,9 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
     if not cands.empty and "div_D" in cands.columns:
         print("div_D / div_W / div_M = RSI divergence on the daily / weekly / monthly chart (completed bars): "
               "Bearish = price higher high, RSI lower high; Bullish = price lower low, RSI higher low. "
-              "div_shift = Yes: a bullish daily divergence and an RSI range shift at 40 on the same low (rare)")
+              "div_shift = Yes: a bullish daily divergence and an RSI range shift at 40 on the same low (rare). "
+              "range_shift = Yes: RSI was below the strategy's own level, crossed it, came back and held it "
+              "(gfs 40, agfs 60)")
         for r in cands[cands["div_detail"].astype(bool)].itertuples():
             print(f"  {r.symbol}: {r.div_detail}")
     if not cands.empty and "delta" in cands.columns:
@@ -345,12 +405,18 @@ def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: lis
               "bid/ask delta. Information only: on gfs signals of 2022-26 a higher delta did not give better trades"
               + (f". {miss} candidate(s) without a value (no UPSTOX_ACCESS_TOKEN, no minute data, or the "
                  f"day's candles not final yet)" if miss else ""))
+    if not cands.empty and "div_D" in cands.columns:
+        ordered = set(cands.loc[cands["pick"] != "-", "strategy"]) if "pick" in cands.columns else set()
+        print("\nUSING DIVERGENCE TO CHOOSE")
+        for st in cands["strategy"].unique():
+            if st not in ("gfs", "agfs") or st in ordered:       # these two notes describe the ordered list
+                print(f"  {st}: {DIV_NOTES.get(st, 'not tested, information only')}")
     print(f"\n{len(cands)} CANDIDATE(S)")
     if cands.empty:
         print("  none")
     else:
-        cols = ["rank", "symbol", "strategy", "score"] + \
-            [c for c in (*DIV_COLS.values(), "div_shift") if c in cands.columns] + \
+        cols = ["rank"] + (["pick"] if "pick" in cands.columns else []) + ["symbol", "strategy", "score"] + \
+            [c for c in (*DIV_COLS.values(), "div_shift", "range_shift") if c in cands.columns] + \
             (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
             (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
             (["delta", "delta_pct", "delta_days"] if "delta" in cands.columns else []) + \

@@ -39,6 +39,7 @@ def _scan(a, s, d: date) -> None:
     import pandas as pd
 
     from trader.data.historical import HistoricalProvider
+    from trader.scan_report import print_key
     from trader.screener import divergence_shift_list, parse_money, print_divergence_shift, print_scan, run_scan
     if not a.verbose:
         logging.getLogger().setLevel(logging.WARNING)        # the scan's own EOD log is noisy
@@ -88,6 +89,7 @@ def _scan(a, s, d: date) -> None:
         syms = sorted({x for n in enabled for x in s.universe["lists"][s.strategies[n]["universe"]]})
         ds = divergence_shift_list(s, provider, d, syms, cal)
         print_divergence_shift(ds, len(syms), cal)
+    print_key(a.explain)
     if a.csv:
         cands.drop(columns=["exit_rules"], errors="ignore").to_csv(a.csv, index=False)
         fpath = str(Path(a.csv).with_name(Path(a.csv).stem + "_filtered.csv"))
@@ -122,7 +124,7 @@ def main() -> None:
                     help="scan: price data from data_cache (default; run scripts/fetch_history.py first) "
                          "or fetched live through Upstox (needs UPSTOX_ACCESS_TOKEN)")
     ap.add_argument("--csv", help="scan: also save the candidates here (blocked signals go to <name>_filtered.csv)")
-    ap.add_argument("--wide", action="store_true", help="scan: do not truncate long text columns")
+    ap.add_argument("--wide", action="store_true", help="scan: also print the full exit plan of every stock")
     ap.add_argument("--max-age", type=int, default=0,
                     help="scan: hide candidates whose setup has passed for more than N sessions in a row "
                          "(1 = only fresh, first-day signals; default 0 = show all, with an age column)")
@@ -132,6 +134,7 @@ def main() -> None:
     ap.add_argument("--no-ath", action="store_true", help="scan: skip the all-time-high check")
     ap.add_argument("--no-delta", action="store_true",
                     help="scan: skip the volume-delta estimate (1-minute candles from Upstox)")
+    ap.add_argument("--explain", action="store_true", help="scan: explain every column of the report")
     ap.add_argument("--no-div-shift", action="store_true",
                     help="scan: skip the 'divergence + range shift' list of the whole universe")
     ap.add_argument("--capital", help="scan: size suggestions for this much money, e.g. 500000, 5L, 2.5cr "

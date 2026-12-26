@@ -277,4 +277,108 @@ def test_scan_has_divergence_columns_and_prints_them(capsys):
         assert set(cands[c]) <= {"Bullish", "Bearish", "None", "-"}
     print_scan(date(2026, 12, 4), cands, filt, ["x"], 1e6)
     table = capsys.readouterr().out.split("CANDIDATE(S)")[1]
-    assert "div_D" in table and "div_W" in table and "div_M" in table and "div_detail" not in table
+    assert "div D" in table and "WHAT TO BUY" in table and "div_detail" not in table
+
+
+def test_gfs_list_is_ordered_by_divergence_and_others_keep_their_place(capsys):
+    from trader.screener import order_by_pick
+    c = pd.DataFrame({"rank": [1, 2, 3, 4, 5, 6], "symbol": list("ABCDEF"),
+                      "strategy": ["gfs", "agfs", "gfs", "gfs", "agfs", "gfs"],
+                      "div_D": ["Bearish", "Bullish", "None", "Bullish", "Bearish", "None"],
+                      "div_W": ["Bullish", "None", "None", "None", "None", "None"],
+                      "div_M": ["None", "None", "Bearish", "None", "None", "None"],
+                      "div_shift": ["No", "No", "No", "No", "No", "Yes"]})
+    o = order_by_pick(c, {"gfs": "bullish"})
+    assert list(o["symbol"]) == ["D", "B", "F", "C", "E", "A"]              # B and E (agfs) did not move
+    assert list(o["pick"]) == ["1 PREFER", "-", "1 PREFER", "2 OK", "-", "3 SKIP"]
+    assert "pick" not in order_by_pick(c, {}).columns and "pick" not in order_by_pick(c, {"pullback_ma": "bullish"}).columns
+    assert order_by_pick(c.iloc[:0], {"gfs": "bullish"}).empty
+
+
+def test_divergence_notes_are_printed_without_delta(capsys):
+    c = pd.DataFrame({"rank": [1], "pick": ["2 OK"], "symbol": ["A"], "strategy": ["gfs"], "score": [1.0], "div_D": ["None"],
+                      "div_W": ["None"], "div_M": ["None"], "div_shift": ["No"], "div_detail": [""], "signal_close": [1.0],
+                      "entry_min": [None], "stop": [1.0], "risk_pct": [1.0], "target": [None], "target_pct": [None],
+                      "qty": [1], "value": [1.0], "exit_mechanism": ["x"], "exit_rules": ["x"], "entry": ["x"]})
+    print_scan(date(2026, 12, 4), c, pd.DataFrame(), ["gfs"], 1e6)
+    assert "Choosing: list is ordered by pick" in capsys.readouterr().out
+    print_scan(date(2026, 12, 4), c.assign(strategy="agfs"), pd.DataFrame(), ["agfs"], 1e6)
+    out = capsys.readouterr().out
+    assert "Choosing: 1 PREFER = all three" in out and "ordered by pick" not in out
+
+
+def test_agfs_prefers_only_all_three_and_never_skips():
+    from trader.screener import pick_label
+    row = lambda d, w, r: {"div_D": d, "div_W": w, "range_shift": r, "div_shift": "No"}   # noqa: E731
+    f = lambda *a: pick_label(row(*a), "all_three")                                        # noqa: E731
+    assert f("Bullish", "None", "Yes") == f("None", "Bullish", "Yes") == "1 PREFER"
+    assert f("Bullish", "None", "No") == f("Bullish", "Bearish", "Yes") == f("Bearish", "None", "No") == "2 OK"
+
+
+def test_range_shift_uses_the_strategys_own_level_and_zone(monkeypatch):
+    from trader import screener
+    from trader.core.price_action import PriceAction
+    seen = []
+    monkeypatch.setattr(PriceAction, "rsi_shift", staticmethod(lambda d, k, tf, **kw: seen.append((k, kw)) or None))
+    for n in ("gfs", "agfs"):
+        assert screener.own_range_shift(None, S.strategies[n]["entry"]) == "No"
+    e = S.strategies["agfs"]["entry"]
+    assert [k for k, _ in seen] == ["bullish_range_shift", "strong_bullish"]
+    assert seen[1][1] == {"tolerance": e["below"], "band": e["above"], "recent": e["touch_bars"]}
+    assert screener.own_range_shift(None, S.strategies["weekly_rsi_sma20"]["entry"]) == "-"
+
+
+def test_the_order_is_on_for_gfs_and_agfs_only():
+    assert S.filters["rsi_divergence"]["screener_order"] == {"gfs": "bullish", "agfs": "all_three"}
+
+
+def test_gfs_list_is_ordered_by_divergence_and_others_keep_their_place(capsys):
+    from trader.screener import order_by_pick
+    c = pd.DataFrame({"rank": [1, 2, 3, 4, 5, 6], "symbol": list("ABCDEF"),
+                      "strategy": ["gfs", "agfs", "gfs", "gfs", "agfs", "gfs"],
+                      "div_D": ["Bearish", "Bullish", "None", "Bullish", "Bearish", "None"],
+                      "div_W": ["Bullish", "None", "None", "None", "None", "None"],
+                      "div_M": ["None", "None", "Bearish", "None", "None", "None"],
+                      "div_shift": ["No", "No", "No", "No", "No", "Yes"]})
+    o = order_by_pick(c, {"gfs": "bullish"})
+    assert list(o["symbol"]) == ["D", "B", "F", "C", "E", "A"]              # B and E (agfs) did not move
+    assert list(o["pick"]) == ["1 PREFER", "-", "1 PREFER", "2 OK", "-", "3 SKIP"]
+    assert "pick" not in order_by_pick(c, {}).columns and "pick" not in order_by_pick(c, {"pullback_ma": "bullish"}).columns
+    assert order_by_pick(c.iloc[:0], {"gfs": "bullish"}).empty
+
+
+def test_divergence_notes_are_printed_without_delta(capsys):
+    c = pd.DataFrame({"rank": [1], "pick": ["2 OK"], "symbol": ["A"], "strategy": ["gfs"], "score": [1.0], "div_D": ["None"],
+                      "div_W": ["None"], "div_M": ["None"], "div_shift": ["No"], "div_detail": [""], "signal_close": [1.0],
+                      "entry_min": [None], "stop": [1.0], "risk_pct": [1.0], "target": [None], "target_pct": [None],
+                      "qty": [1], "value": [1.0], "exit_mechanism": ["x"], "exit_rules": ["x"], "entry": ["x"]})
+    print_scan(date(2026, 12, 4), c, pd.DataFrame(), ["gfs"], 1e6)
+    assert "gfs: list is ordered by pick" in capsys.readouterr().out
+    print_scan(date(2026, 12, 4), c.assign(strategy="agfs"), pd.DataFrame(), ["agfs"], 1e6)
+    out = capsys.readouterr().out
+    assert "agfs: 1 PREFER = all three" in out and "ordered by pick" not in out
+
+
+def test_agfs_prefers_only_all_three_and_never_skips():
+    from trader.screener import pick_label
+    row = lambda d, w, r: {"div_D": d, "div_W": w, "range_shift": r, "div_shift": "No"}   # noqa: E731
+    f = lambda *a: pick_label(row(*a), "all_three")                                        # noqa: E731
+    assert f("Bullish", "None", "Yes") == f("None", "Bullish", "Yes") == "1 PREFER"
+    assert f("Bullish", "None", "No") == f("Bullish", "Bearish", "Yes") == f("Bearish", "None", "No") == "2 OK"
+
+
+def test_range_shift_uses_the_strategys_own_level_and_zone(monkeypatch):
+    from trader import screener
+    from trader.core.price_action import PriceAction
+    seen = []
+    monkeypatch.setattr(PriceAction, "rsi_shift", staticmethod(lambda d, k, tf, **kw: seen.append((k, kw)) or None))
+    for n in ("gfs", "agfs"):
+        assert screener.own_range_shift(None, S.strategies[n]["entry"]) == "No"
+    e = S.strategies["agfs"]["entry"]
+    assert [k for k, _ in seen] == ["bullish_range_shift", "strong_bullish"]
+    assert seen[1][1] == {"tolerance": e["below"], "band": e["above"], "recent": e["touch_bars"]}
+    assert screener.own_range_shift(None, S.strategies["weekly_rsi_sma20"]["entry"]) == "-"
+
+
+def test_the_order_is_on_for_gfs_and_agfs_only():
+    assert S.filters["rsi_divergence"]["screener_order"] == {"gfs": "bullish", "agfs": "all_three"}

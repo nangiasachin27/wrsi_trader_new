@@ -134,6 +134,6 @@ def test_list_covers_the_whole_universe_and_skips_stale_stocks(capsys):
     assert r.level_3R > r.stop_after_3R > r.first_stop
     print_divergence_shift(df, 3, TradingCalendar({date(2024, 1, 26)}))
     out = capsys.readouterr().out
-    assert "EXIT RULE" in out and "holidays yet" in out
+    assert "Exit rule:" in out and "holidays yet" in out
     print_divergence_shift(df.iloc[:0], 3)
     assert "none" in capsys.readouterr().out
