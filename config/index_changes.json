@@ -1,0 +1,103 @@
+{
+ "_note": "Nifty 500 changes with their real effective dates, from NSE Indices press releases (collected 2026-12-28). scripts/apply_index_changes.py merges them into universe_history.json. Symbols are today's names. The archived lists stay the reference: a change that no release here explains takes effect on the archived list's date, as before.",
+ "_unverified": "Aug 2023 release names KIRLFER, the Feb 2024 list has NSLNISP instead: NSLNISP used. ASAHIINDIA, KPITTECH, SPANDANA, VEDL were re-included on 2021-03-31, so they were out for part of 2020-21; dates not found, they stay in.",
+ "redate": [
+  {
+   "from": "2022-10-09",
+   "to": "2022-09-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs01092022.pdf"
+  },
+  {
+   "from": "2023-04-04",
+   "to": "2023-03-31",
+   "source": "https://niftyindices.com/Press_Release/ind_prs17022023_1.pdf"
+  },
+  {
+   "from": "2026-05-02",
+   "to": "2026-03-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs23022026.pdf"
+  },
+  {
+   "from": "2026-10-09",
+   "to": "2026-09-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs10082026.pdf"
+  }
+ ],
+ "new_symbols": {
+  "SUNCLAYLTD": ["TVSHLTD"]
+ },
+ "events": [
+  {
+   "date": "2020-09-25",
+   "source": "NSE Indices press release of 20 Aug 2020 (copy on forum.valuepickr.com)",
+   "out": ["ADANIPOWER", "CIEINDIA", "GVT&D", "HEXAWARE", "HIMATSEIDE", "IFCI", "INDOSTAR", "INTELLECT", "ITDC", "JUBLPHARMA", "KPRMILL", "NBVENTURES", "RENUKA", "SADBHAV", "TAKE", "TIMETECHNO", "VESUVIUS"],
+   "in": ["AARTIDRUGS", "ADANIENT", "ALEMBICLTD", "ALOKINDS", "CHALET", "COHANCE", "GAEL", "HUHTAMAKI", "IOLCP", "NAVNETEDUL", "POLYPLEX", "POWERINDIA", "SHILPAMED", "SOLARA", "SPLPETRO", "TATACHEM", "YESBANK"]
+  },
+  {
+   "date": "2021-03-31",
+   "source": "https://niftyindices.com/Press_Release/ind_prs23022021.pdf",
+   "out": ["BOMDYEING", "CARERATING", "CHENNPETRO", "DBCORP", "ESABINDIA", "GMDCLTD", "HATHWAY", "HERITGFOOD", "ICRA", "J&KBANK", "JAGRAN", "JAICORPLTD", "KOLTEPATIL", "KTKBANK", "NAVNETEDUL", "OMAXE", "ORIENTCEM", "PRAJIND", "PSPPROJECT", "PTC", "SOUTHBANK", "SWARAJENG", "TVTODAY", "VRLLOG"],
+   "in": ["ANGELONE", "ASAHIINDIA", "BALAMINES", "CAMS", "HAPPSTMNDS", "HEMIPROP", "ICIL", "INTELLECT", "KPITTECH", "KPRMILL", "MAXHEALTH", "MAZDOCK", "PRINCEPIPE", "RESPONIND", "ROSSARI", "ROUTE", "SHARDACROP", "SPANDANA", "SUNCLAYLTD", "TANLA", "TRITURBINE", "UTIAMC", "VALIANTORG", "VEDL"]
+  },
+  {
+   "date": "2021-06-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs15062021.pdf",
+   "out": ["MOTHERSON"],
+   "in": ["GLAND"]
+  },
+  {
+   "date": "2021-09-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs15092021.pdf",
+   "out": ["BALMLAWRIE", "BLISSGVS", "DCAL", "DISHTV", "FCONSUMER", "GEPIL", "GRSE", "GULFOILLUB", "HSCL", "HUHTAMAKI", "JSWDULUX", "JTEKTINDIA", "MAHSCOOTER", "MAHSEAMLES", "MASFIN", "RAYMOND", "RESPONIND", "SHOPERSTOP", "SUNCLAYLTD", "SWANCORP", "TATAINVEST", "VSTIND"],
+   "in": ["ANURAS", "CGPOWER", "EQUITASBNK", "FACT", "HATHWAY", "HGS", "HIKAL", "HOMEFIRST", "INDIGOPNTS", "IRFC", "JUBLINGREA", "JUBLPHARMA", "KALYANKJIL", "LODHA", "LXCHEM", "MASTEK", "NAZARA", "POONAWALLA", "PRAJIND", "RAILTEL", "TATASTLLP", "TTML"]
+  },
+  {
+   "date": "2022-03-31",
+   "source": "https://niftyindices.com/Press_Release/ind_prs24022022_1.pdf",
+   "out": ["ALEMBICLTD", "ASHOKA", "BAJAJCON", "BHARATRAS", "CGCL", "DCBBANK", "DHANUKA", "FRETAIL", "GILLETTE", "GREAVESCOT", "HEIDELBERG", "INGERRAND", "IOLCP", "JCHAC", "JINDALSAW", "JKTYRE", "KSB", "KSCL", "LAOPALA", "LEMONTREE", "MIDHANI", "MINDACORP", "NFL", "NILKAMAL", "SCHNEIDER", "SHARDACROP", "SPANDANA", "STARCEMENT", "TASTYBITE", "UJJIVAN", "UJJIVANSFB", "VALIANTORG"],
+   "in": ["ABSLAMC", "ALIVUS", "ALLCARGO", "APTUS", "BCG", "BORORENEW", "CHEMPLASTS", "CLEAN", "DEVYANI", "EASEMYTRIP", "ETERNAL", "GOCOLORS", "GRINFRA", "HLEGLAS", "KIMS", "LATENTVIEW", "MAPMYINDIA", "MEDPLUS", "METROBRAND", "NUVOCO", "NYKAA", "PAYTM", "POLICYBZR", "PRIVISCL", "RENUKA", "RTNINDIA", "SAPPHIRE", "SAREGAMA", "SHYAMMETL", "STARHEALTH", "TATAINVEST", "VIJAYA"]
+  },
+  {
+   "date": "2023-09-29",
+   "source": "https://niftyindices.com/Press_Release/ind_prs17082023.pdf",
+   "out": ["BASF", "GARFIBRES", "GODREJAGRO", "GREENPANEL", "HGS", "HIKAL", "IBREALEST", "IFBIND", "JINDWORLD", "KENNAMET", "MAHLOG", "NOCIL", "RUSTOMJEE", "TCI", "TCIEXP", "TCNSBRANDS", "TMB", "UFLEX"],
+   "in": ["ALIVUS", "ALLCARGO", "ALOKINDS", "GILLETTE", "GPIL", "IRCON", "JINDALSAW", "KAYNES", "MINDACORP", "NSLNISP", "PGHL", "SAFARI", "SAREGAMA", "SFL", "SYMPHONY", "SYRMA", "UJJIVANSFB", "USHAMART"]
+  },
+  {
+   "date": "2024-03-28",
+   "source": "https://niftyindices.com/Press_Release/ind_prs28022024.pdf + https://niftyindices.com/Press_Release/ind_prs19032024.pdf",
+   "out": ["AARTIDRUGS", "BCG", "DELTACORP", "EPIGRAL", "GALAXYSURF", "GOCOLORS", "GRINFRA", "GUJALKALI", "HLEGLAS", "INFIBEAM", "INGERRAND", "JAMNAAUTO", "LAXMIMACH", "LUXIND", "NAZARA", "ORIENTELEC", "PFIZER", "PGHL", "POLYPLEX", "RAIN", "RALLIS", "RELAXO", "ROSSARI", "SFL", "SHARDACROP", "SHOPERSTOP", "SUPRAJIT", "SYMPHONY", "TEAMLEASE", "TTKPRESTIG", "VINATIORGA", "VMART", "ZYDUSWELL"],
+   "in": ["ACE", "ANANDRATHI", "ASTRAZEN", "CAPLIPOINT", "CELLO", "CHENNPETRO", "DOMS", "ELECON", "GMDCLTD", "GRSE", "HAPPYFORGE", "HBLENGINE", "HONASA", "HSCL", "INOXWIND", "J&KBANK", "JAIBALAJI", "JIOFIN", "JSWINFRA", "JWL", "LLOYDSME", "MAHSEAMLES", "NUVAMA", "RAILTEL", "RKFORGE", "RRKABEL", "SBFC", "SCHNEIDER", "SIGNATURE", "TATATECH", "TITAGARH", "TMB", "TVSSCS"]
+  },
+  {
+   "date": "2024-09-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs23082024.pdf + https://niftyindices.com/Press_Release/ind_prs25092024.pdf",
+   "out": ["AETHER", "ALIVUS", "ALLCARGO", "ANURAS", "BORORENEW", "CSBBANK", "DCMSHRIRAM", "EPL", "FDC", "GMMPFAUDLR", "HAPPYFORGE", "INDIGOPNTS", "JAIBALAJI", "JKPAPER", "KRBL", "LXCHEM", "MEDPLUS", "MHRIL", "MTARTECH", "PRINCEPIPE", "PRSMJOHNSN", "RBA", "SAFARI", "STLTECH", "SUNTECK", "TMB", "VAIBHAVGBL"],
+   "in": ["AADHARHFC", "ABSLAMC", "ANANTRAJ", "BASF", "BHARTIHEXA", "DBREALTY", "GODIGIT", "GODREJAGRO", "GRINFRA", "GVT&D", "IFCI", "INDGN", "INOXINDIA", "IREDA", "JKTYRE", "JPPOWER", "JYOTICNC", "KIRLOSBROS", "KIRLOSENG", "NETWEB", "NEWGEN", "PFIZER", "PTCIL", "SCI", "TBOTEK", "TECHNOE", "VINATIORGA"]
+  },
+  {
+   "date": "2024-10-10",
+   "source": "https://niftyindices.com/Press_Release/ind_prs04102024.pdf",
+   "out": ["IDFC"],
+   "in": ["EMCURE"]
+  },
+  {
+   "date": "2025-03-21",
+   "source": "https://niftyindices.com/Press_Release/ind_prs17032025.pdf",
+   "out": ["ISEC"],
+   "in": ["RAYMONDLSL"]
+  },
+  {
+   "date": "2025-03-28",
+   "source": "https://niftyindices.com/Press_Release/ind_prs21022025.pdf",
+   "out": ["ACI", "AVANTIFEED", "BALAMINES", "BIRLACORPN", "CELLO", "CHEMPLASTS", "CIEINDIA", "EASEMYTRIP", "EQUITASBNK", "FINEORG", "GAEL", "GRINDWELL", "GRINFRA", "GSFC", "JKLAKSHMI", "KSB", "MAHLIFE", "METROBRAND", "NUVOCO", "PGHH", "RAJESHEXPO", "RATNAMANI", "SANOFI", "SPARC", "SUNDRMFAST", "TVSSCS", "UJJIVANSFB", "VARROC", "VINATIORGA", "VIPIND"],
+   "in": ["ACMESOLAR", "AFCONS", "AIIL", "ALIVUS", "BAJAJHFL", "DCMSHRIRAM", "FIRSTCRY", "GRAVITA", "HYUNDAI", "IGIL", "IKS", "JSWHL", "LTFOODS", "NAVA", "NEULANDLAB", "NIVABUPA", "NTPCGREEN", "OLAELEC", "PGEL", "PREMIERENE", "RPOWER", "SAGILITY", "SAILIFE", "SARDAEN", "SWIGGY", "TARIL", "VMM", "WAAREEENER", "WOCKPHARMA", "ZENTEC"]
+  },
+  {
+   "date": "2025-09-30",
+   "source": "https://niftyindices.com/Press_Release/ind_prs22082025.pdf",
+   "out": ["ALIVUS", "GNFC", "GPPL", "JSWHL", "JUSTDIAL", "KANSAINER", "KNRCON", "MASTEK", "NETWORK18", "PNCINFRA", "RAYMOND", "RAYMONDLSL", "RENUKA", "ROUTE", "RTNINDIA", "SWSOLAR", "TANLA", "WESTLIFE"],
+   "in": ["ABLBL", "AEGISVOPAK", "AGARWALEYE", "ATHERENERG", "BLUEJET", "CHOICEIN", "ENRIN", "FORCEMOT", "HEXT", "ITCHOTELS", "JSWDULUX", "KSB", "MAHSCOOTER", "NUVOCO", "ONESOURCE", "PGHH", "THELEELA", "VENTIVE"]
+  }
+ ]
+}

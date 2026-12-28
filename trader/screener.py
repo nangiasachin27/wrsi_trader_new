@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from trader import scan_report
 from trader.brokers.paper import PaperBroker
 from trader.core.calendar import TradingCalendar
 from trader.core.config import Settings
@@ -30,6 +31,7 @@ from trader.core.models import Signal
 from trader.engine.orchestrator import Engine
 from trader.portfolio.state import StateStore
 from trader.risk.sizing import effective_risk, size_entry
+from trader.scan_report import print_divergence_shift  # noqa: F401 - used by the cli and tests
 from trader.data.ath import AthHistory, ath_info
 from trader.strategies.base import SymbolContext
 
@@ -206,33 +208,12 @@ def divergence_shift_list(settings: Settings, provider, asof: date, symbols: lis
     return out if out.empty else out.sort_values(["age", "risk_pct"]).reset_index(drop=True)
 
 
-def print_divergence_shift(df: pd.DataFrame, n_symbols: int, calendar: TradingCalendar | None = None) -> None:
-    print(f"\nDIVERGENCE + RANGE SHIFT, daily, {n_symbols} stocks (whole list, not tied to a strategy)")
-    print("price made a lower low, RSI a higher low, and that RSI low held the 40 level. Paper-track: most of "
-          "these lose, the winners are bigger")
-    new = df[df["age"] == 1] if not df.empty else df
-    old = df[df["age"] > 1] if not df.empty else df
-    if not df.empty:
-        print("EXIT RULE  1) sell at the next open after a CLOSE below first_stop  2) price reaches level_3R: do "
-              "not sell, raise the stop to stop_after_3R (also on a close)  3) sell what is left on exit_by "
-              "(session 60)")
-        last = max(df["exit_by"])
-        if calendar is not None and calendar.holidays and last[:4] > str(max(calendar.holidays).year):
-            print(f"NOTE: config/holidays.json has no {last[:4]} holidays yet, so exit_by can be a few sessions "
-                  f"early (update it with scripts/fetch_holidays.py)")
-    print(f"\nNEW TODAY - buy at the next open ({len(new)})" + ("" if len(new) else "\n  none"))
-    if len(new):
-        print("entry (~) = today's close. After buying: R = your price - first_stop, 3R level = price + 3 x R, "
-              "stop after 3R = price + R")
-        print(new.drop(columns=["why", "age", "stop_now", "gain_pct", "status"]).to_string(index=False))
-        for r in new.itertuples():
-            print(f"  {r.symbol}: {r.why}" + ("  (an earlier setup of this stock is still open below)"
-                                              if r.symbol in set(old["symbol"]) else ""))
-    print(f"\nSTILL OPEN if bought at the open after 'since' - too late to buy now ({len(old)})"
-          + ("" if len(old) else "\n  none"))
-    if len(old):
-        o = old.assign(sell=old["status"].str.startswith("SELL")).sort_values(["sell", "age"], ascending=[False, True])
-        print(o.drop(columns=["why", "sell", "level_3R", "stop_after_3R"]).to_string(index=False))
+def target_type(meta: dict, cfg: dict) -> str:
+    """How target 1 was set: 'swing high', '2R' or '1R, then 2R' (gfs family); 'target' for other strategies."""
+    rr = float((cfg.get("entry") or {}).get("min_rr") or 0)
+    if meta.get("ath") and meta.get("checkpoint"):
+        return f"{float((cfg.get('exit') or {}).get('ath_checkpoint_r') or 0):g}R, then {rr:g}R"
+    return {"rr": f"{rr:g}R", "swing": "swing high"}.get(meta.get("target_kind"), "target")
 
 
 def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date,
@@ -345,6 +326,9 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
                      "qty": int(qty), "value": round(qty * ref, 0),
                      "target": round(target, 2) if target else None,
                      "target_pct": round((target - ref) / ref * 100, 2) if target and ref > 0 else None,
+                     "target_type": target_type(o.meta, strat.cfg) if target else None,
+                     "target_2": round(float(o.meta["target"]), 2) if target and o.meta.get("ath")
+                     and o.meta.get("checkpoint") and o.meta.get("target") else None,
                      "exit_mechanism": mech, **athr, **dlt,
                      "entry": strat.describe_entry(sig), "exit_rules": strat.describe_exit(), "why": o.reason})
     cands = pd.DataFrame(rows)
@@ -360,86 +344,5 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
 
 def print_scan(asof: date, cands: pd.DataFrame, filt: pd.DataFrame, enabled: list[str], base_capital: float,
                wide: bool = False, risk_pct: float = 0.0, max_pos_pct: float = 0.0) -> None:
-    pd.set_option("display.width", 250)
-    pd.set_option("display.max_colwidth", 200 if wide else 70)
-    pd.set_option("display.max_rows", 500)
-    print(f"\nSCREENER {asof}  strategies: {', '.join(enabled) or 'none'}")
-    print(f"qty/value = suggested size for a fresh Rs{base_capital / 1e5:g}L book at the signal close, or at "
-          f"entry_min where the strategy only buys above a level (risk_pct and target_pct use the same price): "
-          f"risk {risk_pct:g}% (Rs{base_capital * risk_pct / 100:,.0f}) per trade, max {max_pos_pct:g}% "
-          f"(Rs{base_capital * max_pos_pct / 100:,.0f}) per position; the engine re-sizes at the actual open")
-    if not cands.empty:
-        tot = cands["value"].sum()
-        print(f"total if all are bought: Rs{tot:,.0f} ({tot / base_capital * 100:.0f}% of the book)"
-              + (" - more than the book: take them from the top of the list until the money runs out"
-                 if tot > base_capital else ""))
-        zero = int((cands["qty"] == 0).sum())
-        if zero:
-            print(f"{zero} candidate(s) show qty 0: the trade would be below the minimum trade size "
-                  f"(risk_config per_trade.min_notional) or the per-position cap at this capital")
-    if not cands.empty and "age" in cands.columns and cands["age"].notna().any():
-        print("age = sessions the strategy's rules have passed in a row, today included (1 = first day = "
-              "fresh; 2+ = the same setup was already on the list - first_seen is the fresh day, run_pct "
-              "the close's move since then); filters are not re-checked for earlier days")
-    if not cands.empty and "ath" in cands.columns and cands["ath"].notna().any():
-        part = cands[cands["ath"].notna() & ~cands["ath_full"].astype(bool)]
-        print("ath = NEW ATH (today's high is the highest on record) / near ATH (close within the --ath-pct "
-              "of it); from_ath_pct = close vs that high; ath_date = when it was made"
-              + ("" if part.empty else
-                 f". WARNING: {len(part)} candidate(s) checked against the cache only (no UPSTOX_ACCESS_TOKEN "
-                 f"or fetch failed) - their high is only since {part['ath_since'].min()}"))
-    if not cands.empty and "div_D" in cands.columns:
-        print("div_D / div_W / div_M = RSI divergence on the daily / weekly / monthly chart (completed bars): "
-              "Bearish = price higher high, RSI lower high; Bullish = price lower low, RSI higher low. "
-              "div_shift = Yes: a bullish daily divergence and an RSI range shift at 40 on the same low (rare). "
-              "range_shift = Yes: RSI was below the strategy's own level, crossed it, came back and held it "
-              "(gfs 40, agfs 60)")
-        for r in cands[cands["div_detail"].astype(bool)].itertuples():
-            print(f"  {r.symbol}: {r.div_detail}")
-    if not cands.empty and "delta" in cands.columns:
-        miss = int(cands["delta"].isna().sum())
-        print("delta = ESTIMATED volume delta of the signal day from 1-minute candles (volume of minutes that "
-              "closed up minus minutes that closed down, in shares); delta_pct = delta / day's volume x 100 "
-              "(-100..+100, comparable across stocks). delta_days = sessions added up (the strategy's "
-              "delta_days: 1 = signal day, 5 = its week). + = buying pressure, - = selling pressure. Not true "
-              "bid/ask delta. Information only: on gfs signals of 2022-26 a higher delta did not give better trades"
-              + (f". {miss} candidate(s) without a value (no UPSTOX_ACCESS_TOKEN, no minute data, or the "
-                 f"day's candles not final yet)" if miss else ""))
-    if not cands.empty and "div_D" in cands.columns:
-        ordered = set(cands.loc[cands["pick"] != "-", "strategy"]) if "pick" in cands.columns else set()
-        print("\nUSING DIVERGENCE TO CHOOSE")
-        for st in cands["strategy"].unique():
-            if st not in ("gfs", "agfs") or st in ordered:       # these two notes describe the ordered list
-                print(f"  {st}: {DIV_NOTES.get(st, 'not tested, information only')}")
-    print(f"\n{len(cands)} CANDIDATE(S)")
-    if cands.empty:
-        print("  none")
-    else:
-        cols = ["rank"] + (["pick"] if "pick" in cands.columns else []) + ["symbol", "strategy", "score"] + \
-            [c for c in (*DIV_COLS.values(), "div_shift", "range_shift") if c in cands.columns] + \
-            (["age", "first_seen", "run_pct"] if "age" in cands.columns else []) + \
-            (["ath", "from_ath_pct", "ath_date"] if "ath" in cands.columns else []) + \
-            (["delta", "delta_pct", "delta_days"] if "delta" in cands.columns else []) + \
-            ["signal_close", "entry_min", "stop", "risk_pct", "target", "target_pct", "qty", "value",
-             "exit_mechanism"]
-        show = cands[cols].copy()
-        opt = [c for c in ["entry_min", "target", "target_pct", "age", "first_seen", "run_pct",
-                           "ath", "from_ath_pct", "ath_date", "delta", "delta_pct"] if c in show]
-        show[opt] = show[opt].astype(object).where(show[opt].notna(), "-")
-        if "ath" in show:
-            show["ath"] = show["ath"].replace("", "-")
-        print(show.to_string(index=False))
-        print("\nHOW TO TRADE THEM")
-        for st, g in cands.groupby("strategy", sort=False):
-            print(f"  {st}")
-            print(f"    exit rules: {g['exit_rules'].iloc[0]}  (each stock's own plan: exit_mechanism)")
-            if g["entry"].nunique() == 1:
-                print(f"    entry: {g['entry'].iloc[0]}  ({', '.join(g['symbol'])})")
-            else:
-                for _, r in g.iterrows():
-                    print(f"    entry {r['symbol']:<12}: {r['entry']}")
-    print(f"\n{len(filt)} SIGNAL(S) BLOCKED BY A FILTER")
-    if filt.empty:
-        print("  none")
-    else:
-        print(filt.to_string(index=False))
+    """The console report; layout in trader/scan_report.py."""
+    scan_report.print_scan(asof, cands, filt, enabled, base_capital, wide, risk_pct, max_pos_pct, DIV_NOTES)
