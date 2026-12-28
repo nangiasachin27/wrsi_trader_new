@@ -691,3 +691,15 @@
 {"date": "2026-12-24", "symbol": "HINDALCO", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #23 of 23 (score 0.05, wRSI 0.0); 11 slot(s) went to: MAXHEALTH[pullback_ma](score 1, wRSI 0.0), POLICYBZR[pullback_ma](score 0.95, wRSI 0.0), BELRISE[new_high_momentum](score 0.914, wRSI 0.0), INDUSINDBK[breakout_trend](score 0.82, wRSI 0.0), VIJAYA[breakout_trend](score 0.742, wRSI 0.0), ENGINERSIN[new_high_momentum](score 0.726, wRSI 0.0), LICHSGFIN[breakout_trend](score 0.63, wRSI 0.0), JUBLINGREA[breakout_trend](score 0.628, wRSI 0.0), CHOLAHLDNG[sr_reversal](score 0.473, wRSI 0.0), J&KBANK[breakout_trend](score 0.452, wRSI 0.0), ABB[weekly_rsi_sma20](score 0.4155, wRSI 60.0)"}
 {"date": "2026-12-24", "event": "DATA_HEALTH", "symbols": 500, "fresh": 498, "fresh_pct": 99.6, "stale_held": []}
 {"date": "2026-12-24", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 40.4% above SMA50 (smoothed 46.4%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-27", "event": "GROSS_REGIME", "signal": "breadth", "bullish": true, "max_gross_exposure_pct": 100.0, "reason": "breadth 41.1% above SMA50 (smoothed 47.5%, bull >= 55, off < 45) -> BULL"}
+{"date": "2026-12-28", "symbol": "MAXHEALTH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "POLICYBZR", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "BELRISE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "INDUSINDBK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "VIJAYA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "ENGINERSIN", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "LICHSGFIN", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "JUBLINGREA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "CHOLAHLDNG", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "J&KBANK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
+{"date": "2026-12-28", "symbol": "ABB", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 100% of equity (invested 99.9%)"}
