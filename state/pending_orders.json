@@ -1,1 +1,690 @@
-[]
+[
+  {
+    "symbol": "EMCURE",
+    "strategy": "pullback_ma",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "pullback to SMA20 2230.93 rejected by bullish_engulfing, tweezer_bottom, close 2238.00 back above it, trend SMA50 intact",
+    "score": 1.0,
+    "stop": 2158.216226248554,
+    "ref_price": 2238.0,
+    "meta": {
+      "pullback_sma": 2230.935,
+      "patterns": "bullish_engulfing, tweezer_bottom",
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sector_regime": {
+          "passed": true,
+          "reason": "[Healthcare] benchmark NIFTY HEALTHCARE close 19242.00 > weekly SMA20 17128.22 (percentile 100% of 20 sectors today)",
+          "score": 1.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "DIVISLAB",
+    "strategy": "new_high_momentum",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "close 13253.00 is a 50-bar high, above trend SMA50 11391.67, on confirming volume",
+    "score": 0.988,
+    "stop": 12662.598887388995,
+    "ref_price": 13253.0,
+    "meta": {
+      "new_high_lookback": 50,
+      "trend_sma": 11391.67,
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "resistance": {
+          "passed": true,
+          "reason": "no weekly resistance zone found above price 13253.00",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 99% (rel. return +35.1% vs benchmark)",
+          "score": 0.988
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "ZENSARTECH",
+    "strategy": "breakout_trend",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "close 559.50 broke daily resistance zone 553.10-558.00 (strength 3), above trend SMA50 544.88",
+    "score": 0.95,
+    "stop": 533.9804155956894,
+    "ref_price": 559.5,
+    "meta": {
+      "zone_low": 553.1,
+      "zone_high": 558.0,
+      "zone_strength": 3,
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 95% (rel. return +20.6% vs benchmark)",
+          "score": 0.95
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "MFSL",
+    "strategy": "pullback_ma",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "pullback to SMA20 1404.83 rejected by inverted_hammer, close 1406.00 back above it, trend SMA50 intact",
+    "score": 0.95,
+    "stop": 1363.829879099595,
+    "ref_price": 1406.0,
+    "meta": {
+      "pullback_sma": 1404.825,
+      "patterns": "inverted_hammer",
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sector_regime": {
+          "passed": true,
+          "reason": "[Financial Services] benchmark NIFTY FIN SERVICE close 28269.60 > weekly SMA20 26701.35 (percentile 95% of 20 sectors today)",
+          "score": 0.95
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "360ONE",
+    "strategy": "new_high_momentum",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "close 1295.00 is a 50-bar high, above trend SMA50 1170.10, on confirming volume",
+    "score": 0.918,
+    "stop": 1225.1125810303827,
+    "ref_price": 1295.0,
+    "meta": {
+      "new_high_lookback": 50,
+      "trend_sma": 1170.096,
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "resistance": {
+          "passed": true,
+          "reason": "no weekly resistance zone found above price 1295.00",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 92% (rel. return +16.3% vs benchmark)",
+          "score": 0.918
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "KFINTECH",
+    "strategy": "breakout_trend",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "close 991.00 broke daily resistance zone 982.50-992.40 (strength 4), above trend SMA50 936.88",
+    "score": 0.864,
+    "stop": 953.6047705232721,
+    "ref_price": 991.0,
+    "meta": {
+      "zone_low": 982.5,
+      "zone_high": 992.4,
+      "zone_strength": 4,
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 86% (rel. return +10.9% vs benchmark)",
+          "score": 0.864
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "EMAMILTD",
+    "strategy": "breakout_trend",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "close 432.80 broke daily resistance zone 413.50-419.60 (strength 4), above trend SMA50 401.92",
+    "score": 0.814,
+    "stop": 401.3605975065472,
+    "ref_price": 432.8,
+    "meta": {
+      "zone_low": 413.5,
+      "zone_high": 419.6,
+      "zone_strength": 4,
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 81% (rel. return +7.9% vs benchmark)",
+          "score": 0.814
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "BANKINDIA",
+    "strategy": "sr_reversal",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "rejection of daily support zone 159.56-159.73 (strength 2) by hammer, dragonfly_doji after a fall into the level",
+    "score": 0.7904349593495935,
+    "stop": 151.57308975928737,
+    "ref_price": 159.97,
+    "meta": {
+      "zone_low": 159.56,
+      "zone_high": 159.73,
+      "patterns": "hammer, dragonfly_doji",
+      "target": 168.2,
+      "filters": {
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 91% (rel. return +15.3% vs benchmark)",
+          "score": 0.914
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "trend_strength": {
+          "passed": true,
+          "reason": "trend_strength score 1.33 (ADX 23.2, price +9.1% vs SMA50)",
+          "score": 1.333739837398374,
+          "adx_ok": true,
+          "adx_val": 23.2,
+          "sma_trend_ok": true,
+          "sma_dist_pct": 9.1
+        }
+      }
+    }
+  },
+  {
+    "symbol": "TATACONSUM",
+    "strategy": "sr_reversal",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "rejection of daily support zone 1071.10-1077.00 (strength 2) by hammer after a fall into the level",
+    "score": 0.7048658536585366,
+    "stop": 1033.31612422022,
+    "ref_price": 1095.8,
+    "meta": {
+      "zone_low": 1071.1,
+      "zone_high": 1077.0,
+      "patterns": "hammer",
+      "target": 1105.93,
+      "filters": {
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 79% (rel. return +6.3% vs benchmark)",
+          "score": 0.79
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "trend_strength": {
+          "passed": true,
+          "reason": "trend_strength score 1.24 (ADX 25.6, price +4.0% vs SMA50)",
+          "score": 1.2394634146341463,
+          "adx_ok": true,
+          "adx_val": 25.6,
+          "sma_trend_ok": true,
+          "sma_dist_pct": 4.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "ABDL",
+    "strategy": "pullback_ma",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "pullback to SMA20 838.18 rejected by bullish_engulfing, close 854.40 back above it, trend SMA50 intact",
+    "score": 0.7,
+    "stop": 806.5766703769718,
+    "ref_price": 854.4,
+    "meta": {
+      "pullback_sma": 838.1775,
+      "patterns": "bullish_engulfing",
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sector_regime": {
+          "passed": true,
+          "reason": "[Fast Moving Consumer Goods] benchmark NIFTY FMCG close 47545.20 > weekly SMA20 46509.60 (percentile 70% of 20 sectors today)",
+          "score": 0.7
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  },
+  {
+    "symbol": "MRF",
+    "strategy": "breakout_trend",
+    "action": "ENTRY",
+    "created": "2026-12-29",
+    "exec_date": "2026-12-30",
+    "reason": "close 132955.00 broke daily resistance zone 132500.00-134395.00 (strength 4), above trend SMA50 126582.40",
+    "score": 0.68,
+    "stop": 130529.57186026183,
+    "ref_price": 132955.0,
+    "meta": {
+      "zone_low": 132500.0,
+      "zone_high": 134395.0,
+      "zone_strength": 4,
+      "filters": {
+        "candlestick": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "delta_flow": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "market_efficiency": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "quality": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_exposure": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "regime_match": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "rs_rank": {
+          "passed": true,
+          "reason": "RS percentile 68% (rel. return -0.8% vs benchmark)",
+          "score": 0.68
+        },
+        "rsi_divergence": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        },
+        "sentiment": {
+          "passed": true,
+          "reason": "disabled",
+          "score": 0.0
+        }
+      }
+    }
+  }
+]
