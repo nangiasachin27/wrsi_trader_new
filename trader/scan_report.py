@@ -23,13 +23,16 @@ close       the signal day's close; stop = first stop; risk = distance from the 
 target 1    first price target; 'type' says how it was set:
             swing high   the previous swing high
             2R           the swing high was too close, so 2 x the risk
-            1R, then 2R  new high with nothing above: checkpoint at 1R, then the 2R price
+            1R, then 2R  no usable swing high above in the lookback: checkpoint at 1R, then the 2R price
 qty, value  suggested size for a fresh book of the stated capital, at the buy price. The engine re-sizes at the
             actual fill. qty 0 = the trade would be under the minimum size or over the per-position cap
-age         sessions in a row the strategy's rules have passed, today included. 1 = fresh. For 2+, 'since' is the
+age         gfs / agfs: sessions since the daily RSI made its support low ('support' = that day and its RSI). 1 = RSI
+            turned up today. A lower RSI low is a new support. 'moved' = the close's move from the support day.
+            Other strategies: sessions in a row the rules have passed, 1 = fresh. For 2+, 'since' is the
             first day and 'moved' the close's move from then. Filters are not re-checked for earlier days
 div D/W/M   RSI divergence on the daily / weekly / monthly chart, completed bars only.
-            BEAR = price higher high, RSI lower high. Bull = price lower low, RSI higher low
+            Peaks and lows are CLOSING prices, not wicks. BEAR = higher closing peak, lower RSI. Bull = lower
+            closing low, higher RSI. A peak counts once 3 later sessions (2 weeks / months) closed no higher
 shift       RSI range shift at the strategy's own level (gfs 40, agfs 60): RSI was below it, crossed, came back and
             held. div+shift = a bullish daily divergence and a shift at 40 on the same low (rare)
 ATH         NEW = today's high is the highest on record; near = the close is within --ath-pct of it.
@@ -104,10 +107,12 @@ def _check_table(g: pd.DataFrame) -> None:
     has = set(g.columns)
     shift = "range_shift" in has and (g["range_shift"] != "-").any()
     delta = "delta" in has and g["delta"].notna().any()
-    aged = "age" in has and g["first_seen"].notna().any() and (g["age"].astype(str) != "1").any()
+    sup = "support_rsi" in has and g["support_rsi"].notna().any()
+    aged = not sup and "age" in has and g["first_seen"].notna().any() and (g["age"].astype(str) != "1").any()
     head = ["stock", "score"] + (["div D", "W", "M"] if "div_D" in has else []) + (["shift"] if shift else []) + \
         (["div+shift"] if "div_shift" in has else []) + (["ATH", "from ATH", "ATH date"] if "ath" in has else []) + \
-        (["delta %", "shares", "days"] if delta else []) + (["since", "moved"] if aged else [])
+        (["delta %", "shares", "days"] if delta else []) + (["since", "moved"] if aged else []) + \
+        (["support", "RSI", "moved"] if sup else [])
     rows = []
     for r in g.to_dict("records"):
         old = str(_get(r, "age") or "1") != "1"
@@ -120,7 +125,9 @@ def _check_table(g: pd.DataFrame) -> None:
                     + ([_num(_get(r, "delta_pct"), 1, sign=True), _num(_get(r, "delta"), 0, sign=True, comma=True),
                         str(_get(r, "delta_days") or "-")] if delta else [])
                     + ([_day(_get(r, "first_seen")) if old else "today",
-                        _num(_get(r, "run_pct"), 1, sign=True, tail="%") if old else "-"] if aged else []))
+                        _num(_get(r, "run_pct"), 1, sign=True, tail="%") if old else "-"] if aged else [])
+                    + ([_day(_get(r, "first_seen")), _num(_get(r, "support_rsi"), 1),
+                        _num(_get(r, "run_pct"), 1, sign=True, tail="%")] if sup else []))
     table(head, rows, left=("stock", "ATH"))
 
 
@@ -256,6 +263,6 @@ def print_key(explain: bool = False) -> None:
         print(EXPLAIN.strip("\n"))
         return
     _title("KEY")
-    print("  age 1 = fresh signal | R = the risk, entry minus first stop | BEAR / Bull = bearish / bullish divergence\n"
+    print("  age = sessions since the RSI support, 1 = fresh | R = the risk, entry minus first stop | BEAR / Bull = bearish / bullish divergence\n"
           "  shift = RSI held the strategy's level after crossing it | delta = buying minus selling volume (estimate)\n"
           "  Every column explained: add --explain.  Full exit text per stock: --wide.  Everything as a file: --csv NAME.csv")

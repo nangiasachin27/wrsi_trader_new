@@ -39,7 +39,7 @@ def test_every_hit_is_a_lower_low_a_higher_rsi_low_and_a_shift_at_the_same_swing
         sh = PriceAction.rsi_shift(d, "bullish_range_shift", recent=10)
         assert sh is not None
         assert 1 <= x.age <= ds.MAX_AGE and x.stop < x.price2
-        assert detect(d, "D").kind in ("bullish", "bearish")          # a newer bearish one may win in detect()
+        assert detect(d, "D", {"price": "wick"}).kind in ("bullish", "bearish")          # a newer bearish one may win in detect()
 
 
 def test_age_grows_by_one_and_the_stop_stays_fixed():

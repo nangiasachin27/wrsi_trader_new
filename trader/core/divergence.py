@@ -1,5 +1,9 @@
 """RSI divergence between price swings and RSI, on daily / weekly / monthly bars (2026-12-26).
 
+Swings are taken on the CLOSING price (2026-12-29; candle highs / lows before that). RSI is calculated from
+closes and never sees a wick, so price and RSI are now compared at the same moment. cfg "price": "wick"
+gives the old reading back, to repeat a run made before that date.
+
 Compares two confirmed price swings with the RSI on the SAME bars:
   bearish            price makes a HIGHER HIGH, RSI a LOWER HIGH  -> up-move is losing momentum
   bullish ("lows")   price makes a LOWER LOW,  RSI a HIGHER LOW   -> down-move is losing momentum
@@ -17,6 +21,7 @@ kinds are active, the one with the newer second swing wins.
     from trader.core.divergence import detect, detect_all
     detect(daily, "D").kind                      # 'bullish' | 'bearish' | 'none'
     detect_all(daily, ["D", "W"])["W"].describe()
+divergence_shift.py reuses _swings / _find on candle LOWS on purpose, see there.
 Used by the rsi_divergence filter, the screener's div_D / div_W / div_M columns and
 scripts/standalone/rsi_divergence.py.
 """
@@ -35,7 +40,8 @@ RULES = {"D": None, "W": "W-FRI", "M": "ME"}
 DEFAULTS = {"D": {"swing_k": 3, "min_gap": 5, "max_gap": 60, "max_age": 10},
             "W": {"swing_k": 2, "min_gap": 3, "max_gap": 30, "max_age": 6},
             "M": {"swing_k": 2, "min_gap": 2, "max_gap": 18, "max_age": 4}}
-COMMON = {"rsi_period": 14, "min_price_pct": 0.0, "min_rsi_diff": 2.0, "bullish_rule": "lows"}
+COMMON = {"rsi_period": 14, "min_price_pct": 0.0, "min_rsi_diff": 2.0, "bullish_rule": "lows",
+          "price": "close"}
 
 
 @dataclass
@@ -51,13 +57,15 @@ class Divergence:
     rsi2: float | None = None
     bars_ago: int | None = None     # age of the second swing
     enough_data: bool = True
+    price: str = "close"            # what the swings were taken on: close | wick
 
     def describe(self) -> str:
         if not self.enough_data:
             return f"{self.timeframe}: not enough data"
         if self.kind == "none":
             return f"{self.timeframe}: none"
-        what = "high" if self.rule == "highs" else "low"
+        up = self.rule == "highs"
+        what = ("closing high" if up else "closing low") if self.price == "close" else ("high" if up else "low")
         return (f"{self.timeframe}: {self.kind} (price {what} {self.price1:.2f} -> {self.price2:.2f}, RSI "
                 f"{self.rsi1:.1f} -> {self.rsi2:.1f}, {self.date1} -> {self.date2}, {self.bars_ago} bars ago)")
 
@@ -77,6 +85,14 @@ def timeframe_bars(daily: pd.DataFrame, timeframe: str, calendar=None) -> pd.Dat
         if not done:
             bars = bars.iloc[:-1]
     return bars
+
+
+def swing_prices(bars: pd.DataFrame, price: str = "close") -> tuple[np.ndarray, np.ndarray]:
+    """(series for the peaks, series for the bottoms): the close for both, or high / low with "wick"."""
+    if price not in ("close", "wick"):
+        raise ValueError(f"price {price!r}: use close or wick")
+    up, down = ("close", "close") if price == "close" else ("high", "low")
+    return bars[up].to_numpy(dtype=float), bars[down].to_numpy(dtype=float)
 
 
 def _swings(v: np.ndarray, k: int, first: int) -> list[int]:
@@ -133,7 +149,7 @@ def detect(daily: pd.DataFrame, timeframe: str = "D", cfg: dict | None = None, c
     if bars is None or len(bars) < 2 * p["rsi_period"] + 2 * p["swing_k"] + p["min_gap"]:
         return Divergence("none", timeframe, enough_data=False)
     r = rsi(bars["close"], p["rsi_period"]).to_numpy(dtype=float)
-    hi, lo = bars["high"].to_numpy(dtype=float), bars["low"].to_numpy(dtype=float)
+    hi, lo = swing_prices(bars, p["price"])
     first = len(bars) - p["max_gap"] - p["max_age"] - 2 * p["swing_k"] - 1
     ph, pl = _swings(hi, p["swing_k"], first), _swings(-lo, p["swing_k"], first)
     found = []
@@ -153,7 +169,8 @@ def detect(daily: pd.DataFrame, timeframe: str = "D", cfg: dict | None = None, c
     kind, rule, v, (i, j) = max(found, key=lambda f: f[3][1])
     d = [t.date().isoformat() for t in (bars.index[i], bars.index[j])]
     return Divergence(kind, timeframe, rule, d[0], d[1], round(float(v[i]), 2), round(float(v[j]), 2),
-                      round(float(r[i]), 1), round(float(r[j]), 1), len(bars) - 1 - j)
+                      round(float(r[i]), 1), round(float(r[j]), 1), len(bars) - 1 - j,
+                      price=p["price"])
 
 
 def detect_all(daily: pd.DataFrame, timeframes: list[str], cfg: dict | None = None,

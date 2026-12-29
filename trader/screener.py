@@ -21,12 +21,14 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from trader import scan_report
 from trader.brokers.paper import PaperBroker
 from trader.core.calendar import TradingCalendar
 from trader.core.config import Settings
+from trader.core.indicators import rsi
 from trader.core.models import Signal
 from trader.engine.orchestrator import Engine
 from trader.portfolio.state import StateStore
@@ -93,6 +95,33 @@ def signal_age(strat, sym: str, provider, cal: TradingCalendar, asof: date,
     return age, df.index[first].date(), float(df["close"].iloc[first]), age > lookback
 
 
+def support_age(entry: dict, daily: pd.DataFrame, lookback: int = AGE_LOOKBACK) -> dict | None:
+    """Age of a gfs / agfs signal = sessions since daily RSI made its support low (2026-12-28, user: ETERNAL took
+    support on 22 Dec; a red candle on the 24th must not make the signal of the 28th look fresh). 1 = RSI turned up
+    today for the first time. Only the daily chart counts: a day the stock turned up from the strategy's RSI zone
+    belongs to the pullback even if another rule (stop too far, weekly RSI) blocked it. The pullback ends after more
+    than touch_bars sessions without such a day, or where RSI was over 10 points above the level. A lower RSI low
+    inside it is a new support and starts the count again. None for strategies without a daily RSI level."""
+    level = entry.get("daily_rsi_level")
+    if level is None or daily is None or len(daily) < 30:
+        return None
+    level, touch = float(level), int(entry.get("touch_bars") or 3)
+    close = daily["close"].iloc[-int(entry.get("rsi_window") or 750):]
+    r = rsi(close, int(entry.get("rsi_period", 14)))
+    low = r.rolling(touch).min()
+    turn = (low.between(level - float(entry.get("below", 0)), level + float(entry.get("above", 0)))
+            & (close > close.shift()) & (r > r.shift())).to_numpy()
+    v, last = r.to_numpy(dtype=float), len(close) - 1
+    first, quiet = last, 0
+    for j in range(last - 1, max(last - lookback, 1) - 1, -1):
+        if quiet > touch or not v[j] <= level + 10:
+            break
+        first, quiet = (j, 0) if turn[j] else (first, quiet + 1)
+    lo = max(first - touch + 1, 0)
+    k = lo + int(np.nanargmin(v[lo: last + 1]))
+    return {"age": last - k, "day": close.index[k].date(), "close": float(close.iloc[k]), "rsi": float(v[k])}
+
+
 def parse_money(text: str) -> float:
     """'500000', '5L', '5 lakh', '2.5cr', '1,00,000' -> rupees."""
     t = text.strip().lower().replace(",", "").replace("rs", "").replace("₹", "").strip()
@@ -132,7 +161,8 @@ DIV_NOTES = {      # what the 2021-26 study says about each strategy's list (cla
            "3 SKIP (bearish on D or W). 2021-26: skipping bearish helped, bullish first added a little; not proven",
     "agfs": "1 PREFER = all three: no bearish + bullish divergence (D or W) + range_shift Yes (RSI holding 60). "
             "Rare, about once a month; 77 trades in 2021-26 averaged +3.4% against +1.8%, not proven. A bearish D "
-            "or W alone is no reason to skip; div_M Bearish is a weak warning",
+            "or W alone is no reason to skip; div_M Bearish is a weak warning. Age 3+ (older support) is listed "
+            "behind the younger ones: it earned less in 2021-23 and 2024-26",
     "weekly_rsi_sma20": "between similar stocks prefer the one whose div_W is not Bearish; ignore div_D and div_M",
     "breakout_trend": "a recent div_shift = Yes is a small plus; do not choose by divergence otherwise",
     "new_high_momentum": "do not move bullish-divergence stocks up, they did worse; div_D / div_W information only",
@@ -152,9 +182,9 @@ def pick_label(row: dict, rule: str = "bullish") -> str:
     return PREFER if bull or row.get("div_shift") == "Yes" else OKAY
 
 
-def order_by_pick(cands: pd.DataFrame, rules: dict[str, str]) -> pd.DataFrame:
+def order_by_pick(cands: pd.DataFrame, rules: dict[str, str], old_last: dict[str, int] | None = None) -> pd.DataFrame:
     """Label and re-order the candidates of the strategies in `rules` (best pick first, then the engine's
-    rank). They only swap places among themselves: the rows of every other strategy stay where they are."""
+    rank). old_last {strategy: n}: inside a pick, signals of age n or more go behind the younger ones. They only swap places among themselves: the rows of every other strategy stay where they are."""
     names = set(rules) & set(cands["strategy"]) if not cands.empty else set()
     if not names:
         return cands
@@ -163,7 +193,11 @@ def order_by_pick(cands: pd.DataFrame, rules: dict[str, str]) -> pd.DataFrame:
                            for r in out.to_dict("records")])
     for st in names:
         at = out.index[out["strategy"] == st]
-        out.loc[at] = out.loc[at].sort_values("pick", kind="stable").to_numpy()
+        part = out.loc[at]
+        n = (old_last or {}).get(st)
+        num = pd.to_numeric(part["age"].astype(str).str.rstrip("+"), errors="coerce") if n and "age" in part else None
+        old = num >= n if num is not None else pd.Series(False, index=at)
+        out.loc[at] = part.assign(_old=old).sort_values(["pick", "_old"], kind="stable").drop(columns="_old").to_numpy()
     return out.infer_objects()
 
 
@@ -281,6 +315,12 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
         # the list for that many sessions and the entry is getting stale
         ag, first_day, first_close, capped = signal_age(strat, o.symbol, provider, calendar, asof) \
             if age else (None, None, None, False)
+        try:
+            sup = support_age(strat.cfg.get("entry") or {}, provider.get_daily(o.symbol, asof)) if age else None
+        except Exception:                                   # noqa: BLE001 - informational only
+            sup = None
+        if sup is not None:                                 # gfs / agfs: count from the RSI support, not the run
+            ag, first_day, first_close, capped = sup["age"], sup["day"], sup["close"], False
         # 2026-12-26: RSI divergence, settings from config/filters/rsi_divergence.json
         div = rsi_divergence(provider, o.symbol, asof, s.filters.get("rsi_divergence") or {}, calendar)
         try:
@@ -319,6 +359,7 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
                      "age": (f"{AGE_LOOKBACK}+" if capped else ag) if ag is not None else None,
                      "first_seen": first_day.isoformat() if first_day else None,
                      "run_pct": round((close / first_close - 1) * 100, 2) if first_close and close else None,
+                     "support_rsi": round(sup["rsi"], 1) if sup else None,
                      **div,
                      "signal_close": round(close, 2), "entry_min": round(ref, 2) if emin else None,
                      "stop": round(stop, 2),
@@ -334,7 +375,8 @@ def run_scan(settings: Settings, provider, calendar: TradingCalendar, asof: date
     cands = pd.DataFrame(rows)
     if not cands.empty:
         cands = cands.sort_values(["rank", "strategy"], na_position="last").reset_index(drop=True)
-        cands = order_by_pick(cands, (s.filters.get("rsi_divergence") or {}).get("screener_order") or {})
+        dcfg = s.filters.get("rsi_divergence") or {}
+        cands = order_by_pick(cands, dcfg.get("screener_order") or {}, dcfg.get("old_support_last"))
     filt = pd.DataFrame([{"symbol": r["symbol"], "strategy": r["strategy"], "blocked_by": r["filter"],
                           "reason": r["reason"]} for r in journal if r.get("event") == "ENTRY_FILTERED"])
     if not filt.empty:

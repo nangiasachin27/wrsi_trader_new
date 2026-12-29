@@ -3,6 +3,8 @@
   "enabled": false,
   "_screener_order": "2026-12-26: strategies whose screener list is ordered (column pick), with the rule. 'bullish' = 1 PREFER for a bullish divergence on D or W with bearish on neither (or div_shift Yes), 3 SKIP for bearish on D or W, else 2 OK. 'all_three' = 1 PREFER only for no bearish + bullish + range_shift Yes, else 2 OK, never SKIP. Display only, the engine is not affected. Tested 2021-26: helped gfs ('bullish'); agfs 'all_three' promising on 77 trades; not useful for the other strategies.",
   "screener_order": {"gfs": "bullish", "agfs": "all_three"},
+  "_old_support_last": "2026-12-28: screener list only. Inside a pick, signals whose RSI support is this many sessions old or older go behind the younger ones. agfs 2021-26, all signals: age 3+ earned less than age 1-2 in both periods (+2.8 / -0.9% against +3.3 / -0.2%). gfs: age made no difference, so it is not listed.",
+  "old_support_last": {"agfs": 3},
   "mode": "filter",
   "timeframes": [
     "D",

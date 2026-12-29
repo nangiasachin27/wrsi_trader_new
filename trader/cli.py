@@ -127,7 +127,7 @@ def main() -> None:
     ap.add_argument("--wide", action="store_true", help="scan: also print the full exit plan of every stock")
     ap.add_argument("--max-age", type=int, default=0,
                     help="scan: hide candidates whose setup has passed for more than N sessions in a row "
-                         "(1 = only fresh, first-day signals; default 0 = show all, with an age column)")
+                         "(1 = only fresh signals; gfs/agfs count from the RSI support; default 0 = show all, with an age column)")
     ap.add_argument("--no-age", action="store_true", help="scan: skip the signal-age check (faster)")
     ap.add_argument("--ath-pct", type=float, default=2.0,
                     help="scan: 'near ATH' if the close is within this %% of the all-time high (default 2)")

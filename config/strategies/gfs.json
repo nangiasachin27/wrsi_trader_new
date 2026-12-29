@@ -55,7 +55,7 @@
     "swing_lookback": 20,
     "max_stop_pct": 10.0,
     "min_rr": 2.0,
-    "max_ret20_pct": 3.0
+    "max_ret20_pct": null
   },
   "exit": {
     "rsi_target": 60.0,

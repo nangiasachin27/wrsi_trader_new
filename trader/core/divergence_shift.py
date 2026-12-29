@@ -1,6 +1,9 @@
 """Bullish RSI divergence and RSI range shift at the SAME swing low, daily bars (2026-12-26).
 
   divergence   price makes a lower low, RSI a higher low (trader/core/divergence.py, bullish side only)
+               Taken on candle LOWS, unlike divergence.py which uses closes: this pattern is a dip under
+               the old low that is bought back. Rechecked 2026-12-29 with this exit rule: lows +3.1% a
+               trade (400 trades, + in 2021-23 and 2024-26), closes +0.6% (207 trades, - in 2024-26)
   range shift  RSI crosses above 40, comes back, holds there and turns up (PriceAction.rsi_shift)
   together     the RSI retest low and the second divergence low are at most `max_apart` bars apart,
                and both are recent (`recent` bars)

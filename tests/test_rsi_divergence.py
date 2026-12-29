@@ -16,8 +16,9 @@ from trader.strategies.base import SymbolContext
 N, I, J = 80, 50, 70
 
 
-def _case(monkeypatch, side, p1, p2, r1, r2, n=N, tail=50.0):
-    """Two swings at bars I and J (highs or lows) with chosen prices and RSI values."""
+def _case(monkeypatch, side, p1, p2, r1, r2, n=N, tail=50.0, on="close"):
+    """Two swings at bars I and J (highs or lows) with chosen prices and RSI values, made by the closes
+    or, with on="wick", by the candle highs / lows only."""
     idx = pd.bdate_range("2026-01-01", periods=n)
     hi, lo = np.full(n, 101.0), np.full(n, 99.0)
     hi, lo = hi - np.arange(n) * 1e-4, lo + np.arange(n) * 1e-4       # no accidental flat swings
@@ -25,7 +26,10 @@ def _case(monkeypatch, side, p1, p2, r1, r2, n=N, tail=50.0):
     r = np.full(n, 50.0)
     r[I], r[J], r[J + 1:] = r1, r2, tail
     monkeypatch.setattr(dv, "rsi", lambda c, p: pd.Series(r[:len(c)], index=c.index))
-    return pd.DataFrame({"open": 100.0, "high": hi, "low": lo, "close": 100.0, "volume": 1.0}, index=idx)
+    c = np.full(n, 100.0) if on == "wick" else hi - 1 if side == "high" else lo + 1
+    if on == "close":
+        c[I], c[J] = p1, p2
+    return pd.DataFrame({"open": 100.0, "high": hi, "low": lo, "close": c, "volume": 1.0}, index=idx)
 
 
 def test_bearish_higher_high_lower_rsi(monkeypatch):
@@ -37,6 +41,28 @@ def test_bearish_higher_high_lower_rsi(monkeypatch):
 def test_bullish_lower_low_higher_rsi(monkeypatch):
     x = detect(_case(monkeypatch, "low", 90, 88, 28, 35), "D")
     assert (x.kind, x.rule) == ("bullish", "lows")
+
+
+def test_swings_are_taken_on_closes_and_wick_repeats_the_old_rule(monkeypatch):
+    for side, p1, p2, r1, r2, kind in (("high", 110, 112, 70, 62, "bearish"), ("low", 90, 88, 28, 35, "bullish")):
+        d = _case(monkeypatch, side, p1, p2, r1, r2, on="wick")          # only the wicks make the swings
+        assert detect(d, "D").kind == "none"
+        x = detect(d, "D", {"price": "wick"})
+        assert x.kind == kind and "closing" not in x.describe()
+        assert "closing" in detect(_case(monkeypatch, side, p1, p2, r1, r2), "D").describe()
+    with pytest.raises(ValueError):
+        detect(d, "D", {"price": "typical"})
+
+
+def test_a_wick_one_day_after_the_closing_peak_is_not_a_second_peak(monkeypatch):
+    """Highest close on one day, highest wick the day after with a lower RSI: the close decides."""
+    d = _case(monkeypatch, "high", 110, 112, 75.3, 73.9)
+    d.iloc[J + 1, d.columns.get_loc("high")] = 113.0
+    r = pd.Series(50.0, index=d.index)
+    r.iloc[I], r.iloc[J], r.iloc[J + 1] = 75.3, 73.9, 72.3
+    monkeypatch.setattr(dv, "rsi", lambda c, p: r.iloc[:len(c)])
+    assert detect(d, "D").kind == "none"                                   # 1.4 RSI points, under the 2 needed
+    assert detect(d, "D", {"price": "wick"}).kind == "bearish"
 
 
 def test_confirmation_is_not_divergence(monkeypatch):
