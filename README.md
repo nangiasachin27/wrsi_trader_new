@@ -224,3 +224,10 @@ Backtest workflow, scraping only what the backtest asks about:
     #                  python -m sentiment_backtest.export --start 2026-01-01 --end 2026-10-31 --out <wrsi>/sentiment_gate/sentiment_2026-01-01_2026-10-31.csv
     python scripts/sentiment_check.py trades state/backtest_2026-01-01_2026-10-31_base --out sentiment_trades.csv
     #   then the A/B: set "enabled": true, re-run with --label sent, and compare.
+
+## Paper test (from 31 Dec 2026)
+The `screener` workflow books a forward paper test of gfs, agfs and weekly_rsi_sma20 after every session:
+`scripts/paper_log.py`, records in `paper/`, report in `paper/summary.md` and on the run's Summary page.
+One Rs 10L account per strategy plus every single screener signal followed to its exit. Rules are frozen in
+`paper/frozen.json`. Pass: 100 closed trades, profit factor 1.1 or more, return above NIFTY500.
+Do not edit files in `paper/` by hand; `git pull` before pushing, because the workflow commits there daily.

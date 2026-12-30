@@ -1,8 +1,8 @@
 {
   "_note": "RSI divergence (2026-12-26). bearish = price higher high + RSI lower high; bullish = price lower low + RSI higher low. mode 'filter' blocks an entry if any timeframe shows a kind not in allow; mode 'rank' only scores (bullish 1, none 0.5, bearish 0). timeframes: any of D, W, M (completed bars only). bullish_rule: 'lows' (standard), 'highs' (price lower high + RSI higher high) or 'both'. min_rsi_diff = RSI points the two swings must differ by. timeframe_params overrides swing_k / min_gap / max_gap / max_age per timeframe, in bars. Off by default; the screener's div_D / div_W / div_M columns use these settings (all three charts, whatever timeframes says) even when the filter is off.",
   "enabled": false,
-  "_screener_order": "2026-12-26: strategies whose screener list is ordered (column pick), with the rule. 'bullish' = 1 PREFER for a bullish divergence on D or W with bearish on neither (or div_shift Yes), 3 SKIP for bearish on D or W, else 2 OK. 'all_three' = 1 PREFER only for no bearish + bullish + range_shift Yes, else 2 OK, never SKIP. Display only, the engine is not affected. Tested 2021-26: helped gfs ('bullish'); agfs 'all_three' promising on 77 trades; not useful for the other strategies.",
-  "screener_order": {"gfs": "bullish", "agfs": "all_three"},
+  "_screener_order": "2026-12-26: strategies whose screener list is ordered (column pick), with the rule. 'bullish' = 1 PREFER for a bullish divergence on D or W with bearish on neither (or div_shift Yes), 3 SKIP for bearish on D or W, else 2 OK. 'skip_bearish' = 3 SKIP for bearish on D or W, else 2 OK. 'all_three' = 1 PREFER only for no bearish + bullish + range_shift Yes, else 2 OK, never SKIP. Display only, the engine is not affected. 2026-12-29, on closing prices: gfs moved from 'bullish' to 'skip_bearish' (bullish first no longer helped, 38 trades); agfs 'all_three' +2.5% against +1.9% on 51 trades; not useful for the other strategies.",
+  "screener_order": {"gfs": "skip_bearish", "agfs": "all_three"},
   "_old_support_last": "2026-12-28: screener list only. Inside a pick, signals whose RSI support is this many sessions old or older go behind the younger ones. agfs 2021-26, all signals: age 3+ earned less than age 1-2 in both periods (+2.8 / -0.9% against +3.3 / -0.2%). gfs: age made no difference, so it is not listed.",
   "old_support_last": {"agfs": 3},
   "mode": "filter",
@@ -18,6 +18,8 @@
   "rsi_period": 14,
   "min_price_pct": 0.0,
   "min_rsi_diff": 2.0,
+  "_price": "2026-12-29: close = swings on closing prices, the series RSI is made from. wick = candle highs / lows, the rule before that date; use --set rsi_divergence.price=wick to repeat an older run.",
+  "price": "close",
   "timeframe_params": {
     "D": {
       "swing_k": 3,

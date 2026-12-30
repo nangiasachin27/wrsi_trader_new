@@ -2,7 +2,8 @@ name: screener
 # Daily read-only screener: one `python -m trader.cli scan --strategy <name>` per strategy, after the
 # close. Each strategy's table is exactly the scan command's console output (same columns), shown on
 # the run's Summary page; the CSVs (candidates + <name>_filtered.csv) are attached as an artifact.
-# Nothing is committed and no orders or state are touched.
+# No orders or state/ are touched. Then the paper test (scripts/paper_log.py) books the day for gfs, agfs and
+# weekly_rsi_sma20 and commits its own folder, paper/.
 on:
   schedule:
     - cron: "15 11 * * 1-5"   # 16:45 IST, after eod (16:00); GitHub may start scheduled runs late
@@ -18,7 +19,7 @@ on:
         description: "Size suggestions for this capital, e.g. 5L (blank = risk_config base_capital)"
         default: ""
 concurrency: {group: trader-state, cancel-in-progress: false}   # waits for eod/open, shares data_cache
-permissions: {contents: read}
+permissions: {contents: write}   # only paper/ is committed (paper test step)
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -102,6 +103,21 @@ jobs:
             echo "::error::scan failed for:$failed"
             exit 1
           fi
+
+      - name: Paper test (gfs, agfs, weekly_rsi_sma20)
+        # not on manual runs for an older date; also runs if a scan above failed
+        if: ${{ !cancelled() && steps.day.outputs.trading == 'yes' && inputs.date == '' }}
+        env: {UPSTOX_ACCESS_TOKEN: "${{ env.UPSTOX_ACCESS_TOKEN || secrets.UPSTOX_ACCESS_TOKEN }}"}
+        run: |
+          rc=0
+          python scripts/paper_log.py > paper_out.md || rc=$?
+          { echo ""; cat paper_out.md; } >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "wrsi-bot"; git config user.email "bot@users.noreply.github.com"
+          if [ -d paper ]; then
+            git add paper
+            git diff --cached --quiet || (git commit -m "paper $(date +%F)" && git pull --rebase --autostash && git push)
+          fi
+          exit $rc
 
       - name: Upload CSVs
         if: always() && steps.day.outputs.trading == 'yes'

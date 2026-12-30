@@ -157,10 +157,10 @@ def rsi_divergence(provider, sym: str, asof: date, cfg: dict, cal: TradingCalend
 
 PREFER, OKAY, SKIP = "1 PREFER", "2 OK", "3 SKIP"
 DIV_NOTES = {      # what the 2021-26 study says about each strategy's list (claude/divergence-as-ranking-test.md)
-    "gfs": "list is ordered by pick: take 1 PREFER first (bullish divergence, no bearish), then 2 OK, leave out "
-           "3 SKIP (bearish on D or W). 2021-26: skipping bearish helped, bullish first added a little; not proven",
+    "gfs": "leave out 3 SKIP (bearish divergence on D or W), it helped in 2021-23 and 2024-26. Bullish is NOT put "
+           "first any more: on closing prices those signals did no better (38 trades)",
     "agfs": "1 PREFER = all three: no bearish + bullish divergence (D or W) + range_shift Yes (RSI holding 60). "
-            "Rare, about once a month; 77 trades in 2021-26 averaged +3.4% against +1.8%, not proven. A bearish D "
+            "Rare, about once a month; 51 trades in 2021-26 averaged +2.5% against +1.9%, not proven. A bearish D "
             "or W alone is no reason to skip; div_M Bearish is a weak warning. Age 3+ (older support) is listed "
             "behind the younger ones: it earned less in 2021-23 and 2024-26",
     "weekly_rsi_sma20": "between similar stocks prefer the one whose div_W is not Bearish; ignore div_D and div_M",
@@ -172,13 +172,15 @@ DIV_NOTES = {      # what the 2021-26 study says about each strategy's list (cla
 
 
 def pick_label(row: dict, rule: str = "bullish") -> str:
-    """rule 'bullish' (gfs) or 'all_three' (agfs) - see screener_order in config/filters/rsi_divergence.json."""
+    """rule 'skip_bearish' (gfs), 'all_three' (agfs) or 'bullish' (gfs until 2026-12-29) - see screener_order in config/filters/rsi_divergence.json."""
     d = (row.get("div_D"), row.get("div_W"))
     bear, bull = "Bearish" in d, "Bullish" in d
     if rule == "all_three":
         return PREFER if bull and not bear and row.get("range_shift") == "Yes" else OKAY
     if bear:
         return SKIP
+    if rule == "skip_bearish":
+        return OKAY
     return PREFER if bull or row.get("div_shift") == "Yes" else OKAY
 
 

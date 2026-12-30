@@ -519,6 +519,7 @@ Bearish: price higher high, RSI lower high. Bullish: price lower low, RSI higher
 | `timeframes` | `["D","W"]` | Any of `D`, `W`, `M`. In `filter` mode every one must be allowed. |
 | `allow` | `["bullish","none"]` | Kinds that may be bought. `["bullish"]` = bullish divergence required. |
 | `bullish_rule` | `"lows"` | `lows` (standard), `highs` (price lower high, RSI higher high) or `both`. |
+| `price` | `"close"` | Swings on closing prices (`close`, since 2026-12-29) or on candle highs / lows (`wick`, before that). Repeat an older run with `--set rsi_divergence.price=wick`. The divergence + range shift list always uses candle lows. |
 | `min_rsi_diff` / `min_price_pct` | `2` / `0` | Smallest RSI-point and price-% difference between the two swings. |
 | `timeframe_params` | see file | Per timeframe, in bars: `swing_k`, `min_gap`, `max_gap` (between swings), `max_age` (of the second swing). |
 
