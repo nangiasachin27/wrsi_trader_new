@@ -727,3 +727,15 @@
 {"date": "2026-12-29", "symbol": "KALYANKJIL", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #32 of 32 (score 0.2, wRSI 0.0); 11 slot(s) went to: EMCURE[pullback_ma](score 1, wRSI 0.0), DIVISLAB[new_high_momentum](score 0.988, wRSI 0.0), ZENSARTECH[breakout_trend](score 0.95, wRSI 0.0), MFSL[pullback_ma](score 0.95, wRSI 0.0), 360ONE[new_high_momentum](score 0.918, wRSI 0.0), KFINTECH[breakout_trend](score 0.864, wRSI 0.0), EMAMILTD[breakout_trend](score 0.814, wRSI 0.0), BANKINDIA[sr_reversal](score 0.790435, wRSI 0.0), TATACONSUM[sr_reversal](score 0.704866, wRSI 0.0), ABDL[pullback_ma](score 0.7, wRSI 0.0), MRF[breakout_trend](score 0.68, wRSI 0.0)"}
 {"date": "2026-12-29", "event": "DATA_HEALTH", "symbols": 502, "fresh": 501, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-29", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 41.3% above SMA50 (smoothed 43.9%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2026-12-29", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 41.3% above SMA50 (smoothed 43.9%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2026-12-30", "symbol": "EMCURE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "DIVISLAB", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "ZENSARTECH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "MFSL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "360ONE", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "KFINTECH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "EMAMILTD", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "BANKINDIA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "TATACONSUM", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "ABDL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
+{"date": "2026-12-30", "symbol": "MRF", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 99.9%)"}
