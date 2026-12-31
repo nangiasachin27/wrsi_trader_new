@@ -1,0 +1,2 @@
+{"date": "2026-12-31", "symbol": "LALPATHLAB", "event": "ENTRY_FILTERED", "strategy": "gfs", "filter": "rsi_divergence", "reason": "RSI divergence D: none; W: bearish (price closing high 2005.10 -> 2006.00, RSI 72.0 -> 65.5, 2026-10-02 -> 2026-11-20, 5 bars ago)"}
+{"date": "2026-12-31", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 40.9% above SMA50 (smoothed 41.0%, bull >= 55, off < 45) -> NOT BULL"}

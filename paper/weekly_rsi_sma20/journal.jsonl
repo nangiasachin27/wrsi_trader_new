@@ -1,0 +1,1 @@
+{"date": "2026-12-31", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 40.9% above SMA50 (smoothed 41.0%, bull >= 55, off < 45) -> NOT BULL"}

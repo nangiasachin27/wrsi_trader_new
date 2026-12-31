@@ -1,0 +1,558 @@
+{
+ "frozen_on": "2027-01-01",
+ "commit": "f65a441",
+ "strategies": {
+  "gfs": {
+   "_note": "Built 2026-12-09 from the user's spec, rules fixed before any backtest; see trader/strategies/gfs.py. Monthly RSI14 >= 60 and weekly RSI14 >= 60 (current unfinished month/week included, min_monthly_bars months of data required); daily RSI14's lowest value in the last touch_bars sessions within [daily_rsi_level - below, daily_rsi_level + above] and today's RSI above yesterday's; today a bullish alert candle (patterns). Buy next open only if it opens above the alert high (open_above_alert_high). Stop = lower of the alert low and the last confirmed swing low (swing_k each side, within swing_lookback); skip if > max_stop_pct below the close. Target 1 = daily RSI >= exit.rsi_target or the high reaching the previous swing high (most recent swing high above the alert high within target_lookback, fixed at entry; order cancelled if the next open is already at/above it): exit next open unless that bar has any bullish candlestick pattern, in which case trail: stop to the low of the last big green candle since entry (body >= big_body_pct of range and >= big_body_atr x ATR14), exit when a bearish candle's low touches SMA9 (sma_period; only after target 1). Close below the stop exits in both phases. Ranked by rs_rank only. Acceptance (pre-registered): >= 100 trades and PF > 1.2 in BOTH 2021-01..2023-12 and 2024-01..2026-11 on the point-in-time list, solo; no variant hunting. Disabled by default. GFS: daily RSI support at 40, target 1 includes RSI 60.",
+   "enabled": false,
+   "exclude_filters": [
+    "market_regime",
+    "resistance",
+    "trend_strength",
+    "sector_regime",
+    "quality",
+    "market_efficiency",
+    "candlestick",
+    "regime_match",
+    "sentiment"
+   ],
+   "market_regime_tag": "ANY",
+   "universe": "default",
+   "execution": {
+    "mode": "intraday",
+    "hard_stop": false,
+    "same_bar_stop": "ignore"
+   },
+   "_execution": "2026-12-14: intraday = the engine fills the buy-stop on its trigger session from the daily OHLC (paper/backtest only). hard_stop false + same_bar_stop ignore = the stop stays close-based (a close below it exits at the next open), as in every earlier gfs backtest.",
+   "entry": {
+    "min_bars": 250,
+    "rsi_period": 14,
+    "rsi_window": 750,
+    "daily_rsi_level": 40.0,
+    "touch_bars": 3,
+    "below": 5.0,
+    "above": 5.0,
+    "weekly_rsi_min": 57.0,
+    "monthly_rsi_min": 57.0,
+    "min_weekly_bars": 60,
+    "min_monthly_bars": 36,
+    "patterns": [
+     "hammer",
+     "inverted_hammer",
+     "bullish_engulfing",
+     "piercing_line",
+     "morning_star",
+     "bullish_harami",
+     "tweezer_bottom",
+     "dragonfly_doji",
+     "marubozu"
+    ],
+    "alert_mode": "up_close",
+    "_alert_mode": "2026-12-12 (user): up_close = alert candle is any candle closing above the previous close (green or red; patterns no longer needed); patterns = the original rule (one of entry.patterns). green_rank_bonus is added to the ranking score of a green alert candle so it is taken ahead of red up-closes; 1.0 = always ahead.",
+    "green_rank_bonus": 1.0,
+    "rr_mode": "target",
+    "_rr_mode": "2026-12-13 (user): target = never skip for R:R; if the swing high is closer than min_rr x risk (alert day or actual open), target 1 = fill + min_rr x risk. filter = skip/cancel when short of min_rr (the 2026-12-11 rule).",
+    "open_above_alert_high": true,
+    "entry_mode": "buy_stop",
+    "_entry_mode": "2026-12-14 (user, rule 2): buy_stop = a buy-stop at the alert candle's high for the next session only - filled when the price trades above it (at the open if it opens above), otherwise cancelled; needs execution.mode intraday. open_above = the 2026-12-09 rule: buy at the next open only if it opens above the alert high (open_above_alert_high).",
+    "swing_k": 2,
+    "swing_lookback": 20,
+    "max_stop_pct": 10.0,
+    "min_rr": 2.0,
+    "max_ret20_pct": null
+   },
+   "exit": {
+    "rsi_target": 60.0,
+    "target_lookback": 60,
+    "big_body_pct": 60.0,
+    "big_body_atr": 1.0,
+    "sma_period": 9,
+    "_candle_trail": "2026-12-30 (user), off: early trailing stop on big green candles. Rise = close vs previous close, in %. start: entry (from the entry day) or target1. big_stop / very_big_stop: low or mid ((high + low) / 2) of that candle. null = that level off. Values are being tested with scripts/candle_trail_grid.py.",
+    "candle_trail": {
+     "enabled": false,
+     "start": "entry",
+     "big_pct": 1.5,
+     "big_stop": "low",
+     "very_big_pct": 3.0,
+     "very_big_stop": "mid"
+    },
+    "_sma_switch": "2026-12-17 (user, option D): exit on a red candle touching SMA sma_period (9) until the high since entry reaches sma_switch_r x initial risk (3R), then SMA sma_period_after (20). sma_switch_r 0 = always SMA9.",
+    "sma_switch_r": 3.0,
+    "sma_period_after": 20,
+    "_target1_exit": "2026-12-17 (user): at target 1 exit only on a BEARISH pattern; bullish or neutral bar -> trail. \"not_bullish\" = the old rule (exit unless bullish).",
+    "target1_exit": "bearish",
+    "ath_checkpoint_r": 1.0,
+    "_ath_checkpoint_r": "2026-12-13 (user, option B): no swing high above (new high) -> target 1 = 1R checkpoint from the fill; bullish candle there -> trail; else stop to entry and hold for the min_rr (2R) target. 0 = off."
+   }
+  },
+  "agfs": {
+   "_note": "Built 2026-12-09 from the user's spec, rules fixed before any backtest; see trader/strategies/gfs.py. Monthly RSI14 >= 60 and weekly RSI14 >= 60 (current unfinished month/week included, min_monthly_bars months of data required); daily RSI14's lowest value in the last touch_bars sessions within [daily_rsi_level - below, daily_rsi_level + above] and today's RSI above yesterday's; today a bullish alert candle (patterns). Buy next open only if it opens above the alert high (open_above_alert_high). Stop = lower of the alert low and the last confirmed swing low (swing_k each side, within swing_lookback); skip if > max_stop_pct below the close. Target 1 = daily RSI >= exit.rsi_target or the high reaching the previous swing high (most recent swing high above the alert high within target_lookback, fixed at entry; order cancelled if the next open is already at/above it): exit next open unless that bar has any bullish candlestick pattern, in which case trail: stop to the low of the last big green candle since entry (body >= big_body_pct of range and >= big_body_atr x ATR14), exit when a bearish candle's low touches SMA9 (sma_period; only after target 1). Close below the stop exits in both phases. Ranked by rs_rank only. Acceptance (pre-registered): >= 100 trades and PF > 1.2 in BOTH 2021-01..2023-12 and 2024-01..2026-11 on the point-in-time list, solo; no variant hunting. Disabled by default. AGFS: daily RSI support at 60; target 1 is the previous swing high only (rsi_target null); with no swing high above (a new high) it starts trailing straight away. 2026-12-11: entry.min_rr 3.0 (user): reward to target 1's swing high >= 3x the risk, measured from the alert high on the alert day and re-checked at the actual open (cancelled if short); no swing high -> target 1 = fill + 3R. RSI-60 target kept. Added AFTER the 2021-2026 backtests failed, so a backtest with it is a sanity check only; judge it by paper trading. 0 = off.",
+   "enabled": false,
+   "exclude_filters": [
+    "market_regime",
+    "resistance",
+    "trend_strength",
+    "sector_regime",
+    "quality",
+    "market_efficiency",
+    "candlestick",
+    "regime_match",
+    "sentiment"
+   ],
+   "market_regime_tag": "ANY",
+   "universe": "default",
+   "execution": {
+    "mode": "intraday",
+    "hard_stop": false,
+    "same_bar_stop": "ignore"
+   },
+   "_execution": "2026-12-14: intraday = the engine fills the buy-stop on its trigger session from the daily OHLC (paper/backtest only). hard_stop false + same_bar_stop ignore = the stop stays close-based (a close below it exits at the next open), as in every earlier gfs backtest.",
+   "entry": {
+    "min_bars": 250,
+    "rsi_period": 14,
+    "rsi_window": 750,
+    "daily_rsi_level": 60.0,
+    "touch_bars": 3,
+    "below": 3.0,
+    "above": 4.0,
+    "weekly_rsi_min": 58.0,
+    "monthly_rsi_min": 58.0,
+    "min_weekly_bars": 60,
+    "min_monthly_bars": 36,
+    "patterns": [
+     "hammer",
+     "inverted_hammer",
+     "bullish_engulfing",
+     "piercing_line",
+     "morning_star",
+     "bullish_harami",
+     "tweezer_bottom",
+     "dragonfly_doji"
+    ],
+    "alert_mode": "up_close",
+    "_alert_mode": "2026-12-12 (user): up_close = alert candle is any candle closing above the previous close (green or red; patterns no longer needed); patterns = the original rule (one of entry.patterns). green_rank_bonus is added to the ranking score of a green alert candle so it is taken ahead of red up-closes; 1.0 = always ahead.",
+    "green_rank_bonus": 1.0,
+    "rr_mode": "target",
+    "_rr_mode": "2026-12-13 (user): target = never skip for R:R; if the swing high is closer than min_rr x risk (alert day or actual open), target 1 = fill + min_rr x risk. filter = skip/cancel when short of min_rr (the 2026-12-11 rule).",
+    "open_above_alert_high": true,
+    "entry_mode": "buy_stop",
+    "_entry_mode": "2026-12-14 (user, rule 2): buy_stop = a buy-stop at the alert candle's high for the next session only - filled when the price trades above it (at the open if it opens above), otherwise cancelled; needs execution.mode intraday. open_above = the 2026-12-09 rule: buy at the next open only if it opens above the alert high (open_above_alert_high).",
+    "swing_k": 2,
+    "swing_lookback": 20,
+    "max_stop_pct": 10.0,
+    "min_rr": 2.0
+   },
+   "exit": {
+    "rsi_target": null,
+    "target_lookback": 60,
+    "big_body_pct": 60.0,
+    "big_body_atr": 1.0,
+    "sma_period": 9,
+    "_candle_trail": "2026-12-30 (user), off: early trailing stop on big green candles. Rise = close vs previous close, in %. start: entry (from the entry day) or target1. big_stop / very_big_stop: low or mid ((high + low) / 2) of that candle. null = that level off. Values are being tested with scripts/candle_trail_grid.py.",
+    "candle_trail": {
+     "enabled": false,
+     "start": "entry",
+     "big_pct": 1.5,
+     "big_stop": "low",
+     "very_big_pct": 3.0,
+     "very_big_stop": "mid"
+    },
+    "_sma_switch": "2026-12-17 (user, option D): exit on a red candle touching SMA sma_period (9) until the high since entry reaches sma_switch_r x initial risk (3R), then SMA sma_period_after (20). sma_switch_r 0 = always SMA9.",
+    "sma_switch_r": 3.0,
+    "sma_period_after": 20,
+    "_target1_exit": "2026-12-17 (user): at target 1 exit only on a BEARISH pattern; bullish or neutral bar -> trail. \"not_bullish\" = the old rule (exit unless bullish).",
+    "target1_exit": "bearish",
+    "ath_checkpoint_r": 1.0,
+    "_ath_checkpoint_r": "2026-12-13 (user, option B): no swing high above (new high) -> target 1 = 1R checkpoint from the fill; bullish candle there -> trail; else stop to entry and hold for the min_rr (2R) target. 0 = off."
+   }
+  },
+  "weekly_rsi_sma20": {
+   "_note": "exclude_filters: strategy-owned filter applicability (backlog item from the 2026-10-25 session, replacing the old per-filter exempt_strategies/applicable_strategies/applicable_regimes maps - see trader/filters/base.py's class docstring). regime_match is excluded because it has never been tagged with a market_regime_tag (structural no-op) - and is globally disabled anyway as of 2026-10-26. rs_rank is excluded as of 2026-10-26 per the tune_strategy.py --mode smart sweep (Run 7): this strategy's winning combo is resistance+market_regime+trend_strength+sector_regime (CAGR 22.92%, maxDD -16.08%, PF 3.21, 193 trades, 29.5% win) - adding rs_rank on top of that combo drags CAGR down to 16.29%. CAVEAT carried over from strategy-performance-log.md: Run 7 beats current production (Run 5) in a same-day comparison, but has a lower win-rate/fewer-trades profile and an unresolved data_cache discrepancy (today's re-run of Run 5's own config didn't reproduce Run 5's original 2026-10-16 numbers) - verify with your own backtest before treating this as final. candlestick_timeframe (added 2026-10-27, for the new candlestick filter - config/filters/candlestick.json, globally disabled by default): set to 'weekly' because this strategy's own entry fires off a completed WEEKLY bar, so the relevant deciding candle for a candle-shape check is that weekly candle, not today's daily one.",
+   "enabled": true,
+   "_delta_days": "2026-12-25: sessions the delta_flow filter and the screener's delta column add up for this strategy - 5 = the week of trading ending on the signal day, because the signal comes from a weekly bar (other strategies default to 1 = the signal day).",
+   "delta_days": 5,
+   "exclude_filters": [
+    "regime_match",
+    "rs_rank"
+   ],
+   "candlestick_timeframe": "weekly",
+   "universe": "default",
+   "timeframes": {
+    "weekly_rule": "W-FRI",
+    "monthly_rule": "ME"
+   },
+   "indicators": {
+    "rsi_period": 14,
+    "sma_period": 20
+   },
+   "entry": {
+    "weekly_bar": "completed",
+    "weekly_rsi_threshold": 60,
+    "sustain_weeks": 1,
+    "monthly_rsi_threshold": 60,
+    "monthly_rsi_near_tolerance": 3,
+    "monthly_include_partial": true,
+    "min_weekly_bars": 60,
+    "min_monthly_bars": 48,
+    "require_close_above_sma": true,
+    "min_stop_distance_pct": 1.0,
+    "max_stop_distance_pct": 25.0
+   },
+   "exit": {
+    "buffer_pct": 0.0,
+    "trigger": "wick",
+    "method": "sma20",
+    "supertrend": {
+     "period": 10,
+     "multiplier": 3.0
+    },
+    "fast_trail": {
+     "_note": "Once a position earns this (via 'trigger'), its stop can ratchet up to this faster SMA - but only ever tightens, never loosens below the normal SMA20. Disabled by default: with enabled=false this whole block is a no-op and backtests are unaffected. 'trigger' selects which condition below gates it: 'min_holding_weeks' (a trade that's run long enough has proven the trend, start protecting it faster) or 'min_unrealized_gain_pct' (protect gains once there are real gains to protect) - only the matching threshold field is read.",
+     "enabled": false,
+     "trigger": "min_holding_weeks",
+     "min_holding_weeks": 8,
+     "min_unrealized_gain_pct": 15.0,
+     "sma_period": 10
+    }
+   },
+   "pyramiding": {
+    "enabled": true,
+    "weekly_bar": "completed",
+    "proximity_pct": 3.0,
+    "min_weekly_rsi": 50,
+    "min_weeks_between_adds": 2,
+    "require_close_above_sma": true
+   },
+   "open_checks": {
+    "apply_to": [
+     "ENTRY",
+     "ADD"
+    ],
+    "gap_down_tolerance_pct": 0.0,
+    "skip_if_open_below_sma": true,
+    "max_gap_up_pct": null
+   }
+  }
+ },
+ "filters": {
+  "candlestick": {
+   "_note": "Confirms the deciding candle itself is a genuine bullish candle (marubozu/engulfing/hammer-family/morning-star/piercing - see config/candlestick_patterns.json for weights), using the same trader.core.candlestick module sr_reversal's own core entry rule already relies on. Built 2026-10-27: every other filter here derives from the same trend/relative-return data the core strategy rule already used, so none of them narrow the oversupplied daily candidate pool much (median 43 qualifying candidates/day, median 1 ENTRY_FILTERED/day, across the full 2021-2026 backtest) - candle shape is a genuinely independent signal. sr_reversal should stay in its own exclude_filters list below rather than getting this filter too: it already has an equivalent, stricter check hard-coded into its own entry_signal() (built 2026-10-21/24, before this filter existed). mode 'rank' (default) only affects tiebreaks; mode 'filter' is a hard gate on min_net_sentiment - that's the mode that actually shrinks the pool, which is the whole point of this filter, but start in 'rank' mode and compare both modes' equity-curve impact before switching, same discipline as every other filter here. Each strategy decides its own deciding timeframe via its own 'candlestick_timeframe' config key (default: daily) - weekly_rsi_sma20 sets this to 'weekly' since its own entry fires off a completed weekly bar, not today's daily candle. Disabled by default - this is brand new and unbacktested. Smoke-tested 2026-10-27 in 'filter' mode against 2021-01-01..2021-01-20: correctly rejected real candidates on bearish deciding candles (hanging_man/shooting_star) that passed every other filter.",
+   "enabled": false,
+   "mode": "rank",
+   "min_net_sentiment": 0.0,
+   "score_ceiling": 5.0,
+   "default_timeframe": "daily",
+   "pattern_cfg_path": "config/candlestick_patterns.json"
+  },
+  "delta_flow": {
+   "_note": "Volume-delta filter (2026-12-25). Buying vs selling pressure on the signal day, estimated from Upstox 1-minute candles: delta_pct = (volume of up-minutes - volume of down-minutes) / day's volume x 100 (-100..+100). mode 'filter' blocks entries with delta_pct below min_delta_pct (and scores them); mode 'rank' never blocks, only scores: (delta_pct - rank_floor) / (rank_ceiling - rank_floor), clipped 0..1. Needs UPSTOX_ACCESS_TOKEN; minute data starts 2022-01-01 (data_start), so earlier signals count as 'no data': missing 'allow' passes them and leaves them out of the ranking, 'block' rejects them. Results cached in data_cache/_delta. For gfs/agfs the day is the alert candle's day (no look-ahead). Disabled by default; turn on per run with --set delta_flow.enabled=true, or skip it for a strategy via its exclude_filters.",
+   "enabled": false,
+   "mode": "filter",
+   "min_delta_pct": 10.0,
+   "missing": "allow",
+   "rank_floor": -50.0,
+   "rank_ceiling": 50.0,
+   "data_start": "2022-01-01"
+  },
+  "market_efficiency": {
+   "_note": "Portfolio-wide 'is the market actually trending or just chopping' check (Kaufman Efficiency Ratio on the benchmark's own daily closes - see trader/filters/market_efficiency.py docstring for the full rationale and the concrete 2023-vs-2024-2026 finding that motivated this). DISABLED by default and mode='rank' (never blocks a trade) until backtested per strategy - flip 'enabled' to true and run scripts/tune_strategy.py --filters market_efficiency --strategy <name> to measure actual impact before ever considering mode='filter'. Per-strategy applicability moved out of this config on 2026-10-25 - see each strategy's own config `exclude_filters` list instead (sr_reversal excludes this filter - it's a range/reversal play that wants a non-trending tape, so gating it on market efficiency would be backwards; see trader/filters/base.py's class docstring for the full mechanism). A participating strategy's own config can also set `market_efficiency_override: {min_efficiency: ...}` to override default_min_efficiency below, just for that strategy.",
+   "enabled": false,
+   "benchmark_symbol": "NIFTY500",
+   "lookback_days": 20,
+   "min_bars": 25,
+   "mode": "rank",
+   "min_score": 1,
+   "default_min_efficiency": 0.1,
+   "fail_mode": "allow"
+  },
+  "market_regime": {
+   "_note": "Blocks new ENTRY signals (not exits, not existing positions) when the broader market benchmark isn't itself in an uptrend. Flipped to enabled on 2026-10-26 per the tune_strategy.py --mode smart sweep results (NIFTY500 history is already fetched/used by other filters - resistance/regime_match/rs_rank/market_efficiency - so no setup needed). It's part of weekly_rsi_sma20's winning combo (resistance+market_regime+trend_strength+sector_regime, Run 7) - see each strategy's own `exclude_filters` for who else sees it.",
+   "enabled": true,
+   "benchmark_symbol": "NIFTY500",
+   "timeframe_rule": "W-FRI",
+   "sma_period": 20,
+   "buffer_pct": 0.0,
+   "fail_mode": "block",
+   "min_bars": 30
+  },
+  "quality": {
+   "_note": "Per-strategy applicability (which strategies are exempt from this filter) moved out of this config on 2026-10-25 - see each strategy's own config `exclude_filters` list instead (sr_reversal excludes this filter; see trader/filters/base.py's class docstring for the full mechanism and rationale). Flipped to disabled on 2026-10-26: the tune_strategy.py --mode smart sweep across every strategy (weekly_rsi_sma20, breakout_trend, sr_reversal, new_high_momentum, pullback_ma) found quality was never part of any strategy's winning combo - it either had no effect or made the combo worse everywhere it was tried. Re-enable only if a future strategy's own sweep picks it.",
+   "enabled": false,
+   "weekly_rule": "W-FRI",
+   "mode": "filter",
+   "min_score": 1,
+   "ath": {
+    "enabled": true,
+    "basis": "close",
+    "max_distance_pct": 5.0
+   },
+   "cup": {
+    "enabled": true,
+    "lookback_weeks": 52,
+    "left_rim_search_frac": 0.5,
+    "min_depth_pct": 12,
+    "max_depth_pct": 35,
+    "min_leg_weeks": 8,
+    "rim_tolerance_pct": 5,
+    "min_symmetry": 0.5,
+    "max_symmetry": 2.0,
+    "recent_uptick_weeks": 0
+   }
+  },
+  "regime_exposure": {
+   "_note": "Regime-aware max_positions (restored 2026-11-19 from the 2026-11-15 throttle, removed in the 11-17 cleanup). Not a per-candidate gate - evaluate() always passes. While NIFTY500's weekly close is below its weekly SMA (same RegimeFilter as market_regime), NEW entries only get slots up to floor(max_positions * bear_max_positions_pct/100); in a bull regime max_positions applies unchanged. Held positions above the cap are never sold - they block new entries until exits bring the count down. bear_risk_scale multiplies each throttled entry's risk (1.0 = slots only). VERDICT #6 (2026-11-16) rejected 50%-slots on the fresh-start 2024-07 window, but there the book was cash-bound at ~10 positions so a 10-slot cap barely bound; re-test on the full window against static max_positions=8. Ships DISABLED.",
+   "enabled": false,
+   "benchmark_symbol": "NIFTY500",
+   "timeframe_rule": "W-FRI",
+   "sma_period": 20,
+   "buffer_pct": 0.0,
+   "min_bars": 30,
+   "fail_mode": "allow",
+   "_fail_mode": "'allow' = no/short benchmark data means NO throttle (fail open). 'block' would treat missing data as bearish.",
+   "bear_max_positions_pct": 40,
+   "bear_risk_scale": 1.0
+  },
+  "regime_match": {
+   "_note": "Enforces each new swing strategy's declared market-trend tag against trader.core.trend_structure's UPTREND/SIDEWAYS/DOWNTREND state machine - the price-action course's own swing-structure method (HH+HL / LH+LL after 2+ swings, break of market structure -> SIDEWAYS), NOT trader.core.market_trend's separate IBD-style VD-day/FTD engine (that module is untouched and still used by scripts/market_trend.py). The tag itself now lives in each STRATEGY's own config as `market_regime_tag` (moved out of this file on 2026-10-25 - see trader/filters/base.py's class docstring and each strategy's own config _note). A strategy with no `market_regime_tag` set is NOT gated at all (weekly_rsi_sma20 excludes this filter outright via its own exclude_filters, since it was never tagged). Enabled by default: with no tagged strategy enabled this is a no-op, so it's safe to leave on.",
+   "_note2": "Flipped to disabled on 2026-10-26: the tune_strategy.py --mode smart sweep across every tagged strategy found regime_match was never part of any strategy's winning combo (enabling it, alone or combined, always hurt cagr/maxDD versus not using it - even for sr_reversal's own SIDEWAYS tag). Each strategy's market_regime_tag is left in place for a possible future regime-conditional filter-switching layer (see backlog), but currently unused while this filter is off.",
+   "enabled": false,
+   "benchmark_symbol": "NIFTY500",
+   "trend_structure_config_path": "config/trend_structure.json",
+   "fail_mode": "block"
+  },
+  "resistance": {
+   "_note": "Blocks an ENTRY if price sits just below the nearest overhead support/resistance zone (pivot-clustered swing highs, min_touches required - same logic and same config/levels.json params as scripts/levels.py). proximity_pct = how close below that zone's near edge counts as 'too close'. Price already ABOVE the zone, or no zone found above price, always passes (fail_mode decides the latter). Per-strategy applicability moved out of this config on 2026-10-25 - see each strategy's own config `exclude_filters` list instead (sr_reversal excludes this filter; see trader/filters/base.py's class docstring for the full mechanism and rationale).",
+   "enabled": true,
+   "timeframe": "weekly",
+   "levels_config_path": "config/levels.json",
+   "proximity_pct": 3.0,
+   "fail_mode": "allow",
+   "engine": null,
+   "proximity_atr": null,
+   "block_inside_zone": true,
+   "_engine": "null = global default (config/sr_engine.json); 'legacy' or 'fractal' overrides it for this filter only. proximity_atr and block_inside_zone are read ONLY by the fractal engine: proximity_atr (e.g. 0.5) measures 'too close' in ATRs of `timeframe` instead of proximity_pct; block_inside_zone blocks an entry when price is already inside the nearest resistance zone (legacy skips such a zone and checks the next one up)."
+  },
+  "rs_rank": {
+   "_note": "Ranks today's qualifying candidates by trailing relative strength vs a market benchmark, instead of each stock's own absolute trend (that's trend_strength, which has tested net-negative as a tiebreaker). mode 'rank' (default) never blocks an entry - it only adds to score for tie-breaking when max_positions is scarce, same contract as trend_strength/sector_regime in rank mode. mode 'filter' hard-blocks anything below min_percentile. Needs config/sector_map.json already populated (reused here as the universe list) and benchmark_symbol's daily history cached - NIFTY500 should already be cached if you've been running market_regime/sector_regime. Disabled by default.",
+   "enabled": true,
+   "mode": "rank",
+   "min_percentile": 0.5,
+   "fail_mode": "allow",
+   "weekly_rule": "W-FRI",
+   "lookback_weeks": 13,
+   "benchmark_symbol": "NIFTY500",
+   "sector_map_path": "config/sector_map.json"
+  },
+  "rsi_divergence": {
+   "_note": "RSI divergence (2026-12-26). bearish = price higher high + RSI lower high; bullish = price lower low + RSI higher low. mode 'filter' blocks an entry if any timeframe shows a kind not in allow; mode 'rank' only scores (bullish 1, none 0.5, bearish 0). timeframes: any of D, W, M (completed bars only). bullish_rule: 'lows' (standard), 'highs' (price lower high + RSI higher high) or 'both'. min_rsi_diff = RSI points the two swings must differ by. timeframe_params overrides swing_k / min_gap / max_gap / max_age per timeframe, in bars. Off by default; the screener's div_D / div_W / div_M columns use these settings (all three charts, whatever timeframes says) even when the filter is off.",
+   "enabled": false,
+   "_screener_order": "2026-12-26: strategies whose screener list is ordered (column pick), with the rule. 'bullish' = 1 PREFER for a bullish divergence on D or W with bearish on neither (or div_shift Yes), 3 SKIP for bearish on D or W, else 2 OK. 'skip_bearish' = 3 SKIP for bearish on D or W, else 2 OK. 'all_three' = 1 PREFER only for no bearish + bullish + range_shift Yes, else 2 OK, never SKIP. Display only, the engine is not affected. 2026-12-29, on closing prices: gfs moved from 'bullish' to 'skip_bearish' (bullish first no longer helped, 38 trades); agfs 'all_three' +2.5% against +1.9% on 51 trades; not useful for the other strategies.",
+   "screener_order": {
+    "gfs": "skip_bearish",
+    "agfs": "all_three"
+   },
+   "_old_support_last": "2026-12-28: screener list only. Inside a pick, signals whose RSI support is this many sessions old or older go behind the younger ones. agfs 2021-26, all signals: age 3+ earned less than age 1-2 in both periods (+2.8 / -0.9% against +3.3 / -0.2%). gfs: age made no difference, so it is not listed.",
+   "old_support_last": {
+    "agfs": 3
+   },
+   "mode": "filter",
+   "timeframes": [
+    "D",
+    "W"
+   ],
+   "allow": [
+    "bullish",
+    "none"
+   ],
+   "bullish_rule": "lows",
+   "rsi_period": 14,
+   "min_price_pct": 0.0,
+   "min_rsi_diff": 2.0,
+   "_price": "2026-12-29: close = swings on closing prices, the series RSI is made from. wick = candle highs / lows, the rule before that date; use --set rsi_divergence.price=wick to repeat an older run.",
+   "price": "close",
+   "timeframe_params": {
+    "D": {
+     "swing_k": 3,
+     "min_gap": 5,
+     "max_gap": 60,
+     "max_age": 10
+    },
+    "W": {
+     "swing_k": 2,
+     "min_gap": 3,
+     "max_gap": 30,
+     "max_age": 6
+    },
+    "M": {
+     "swing_k": 2,
+     "min_gap": 2,
+     "max_gap": 18,
+     "max_age": 4
+    }
+   }
+  },
+  "sector_regime": {
+   "_note": "Per-symbol version of market_regime.json: blocks ENTRY if the stock's own sector benchmark isn't trending up. Needs config/sector_map.json populated (scripts/build_universe.py - it writes this file on every run, no extra flag needed) and industry_to_benchmark filled in below with real instrument keys added to config/universe.json (already done - map below is populated, not empty). Flipped to enabled on 2026-10-26: it's part of both weekly_rsi_sma20's (Run 7) and pullback_ma's winning combos per the tune_strategy.py --mode smart sweep. Scoring went through two iterations on 2026-10-27 to fix a real regression (pullback_ma, whose only scoring filter is this one, winning nearly every slot contest against strategies using the now-continuous rs_rank/trend_strength - see trader/filters/sector_regime.py's class docstring for the full story). The first attempt (a fixed score_ceiling_pct) was tested with a real 3-month backtest and did NOT work - a fixed absolute ceiling is regime-dependent. Current approach: a cross-sectional PERCENTILE of each industry's benchmark-distance against every other industry's, computed fresh each day in prepare() - no ceiling config needed, it self-calibrates. The pass/fail gate itself (buffer_pct) is unaffected.",
+   "enabled": true,
+   "sector_map_path": "config/sector_map.json",
+   "timeframe_rule": "W-FRI",
+   "sma_period": 20,
+   "buffer_pct": 0.0,
+   "mode": "rank",
+   "min_bars": 30,
+   "industry_to_benchmark": {
+    "Automobile and Auto Components": "NIFTY AUTO",
+    "Capital Goods": "NIFTY INFRA",
+    "Chemicals": "NIFTY500",
+    "Construction": "NIFTY INFRA",
+    "Construction Materials": "NIFTY INFRA",
+    "Consumer Durables": "NIFTY CONSR DURBL",
+    "Consumer Services": "NIFTY SERV SECTOR",
+    "Diversified": "NIFTY500",
+    "Fast Moving Consumer Goods": "NIFTY FMCG",
+    "Financial Services": "NIFTY FIN SERVICE",
+    "Healthcare": "NIFTY HEALTHCARE",
+    "Information Technology": "NIFTY IT",
+    "Media Entertainment & Publication": "NIFTY MEDIA",
+    "Metals & Mining": "NIFTY METAL",
+    "Oil Gas & Consumable Fuels": "NIFTY OIL AND GAS",
+    "Power": "NIFTY ENERGY",
+    "Realty": "NIFTY REALTY",
+    "Services": "NIFTY SERV SECTOR",
+    "Telecommunication": "NIFTY SERV SECTOR",
+    "Textiles": "NIFTY500"
+   }
+  },
+  "sentiment": {
+   "_note": "News-sentiment veto (trader/filters/sentiment.py). Reads the daily CSVs written by news_scraper's `python -m sentiment_backtest.export` into sentiment_gate/. Pure gate: never scores. Disabled until wrsi's own A/B backtest over a window with sentiment coverage shows it helps; then run it in mode 'shadow' live before 'filter'. veto_score / veto_weight / require_more_negative are the rule fixed before the news_scraper backtest - do NOT tune them on wrsi backtests. fail_mode 'allow': a symbol-day that was never scraped passes (unknown is not negative).",
+   "enabled": false,
+   "mode": "filter",
+   "path": "sentiment_gate",
+   "glob": "*.csv",
+   "fail_mode": "allow",
+   "lookback_days": 1,
+   "veto_score": -0.25,
+   "veto_weight": 1.0,
+   "require_more_negative": true
+  },
+  "trend_strength": {
+   "_note": "Per-candidate confirmation that a weekly-RSI>60 entry is riding a real, strong trend - not a choppy spike the lagging weekly-wick-vs-SMA20 exit won't catch until it's already several percent underwater. mode 'rank' (default) only affects tiebreaks for a free slot; mode 'filter' hard-excludes any candidate scoring below min_score, same contract as config/filters/quality.json. Disabled by default - backtest against your own history before enabling, and consider starting in 'rank' mode to see its effect on ranking before switching to a hard 'filter' gate. Scoring is now (2026-10-27, second iteration) a cross-sectional PERCENTILE of each sub-check's raw value against the same metric computed for the full universe that day (see prepare() in trader/filters/trend_strength.py) - replaced a first attempt that used a fixed score_ceiling/score_ceiling_pct, abandoned the same day once the equivalent fix in sector_regime.json demonstrably failed to resolve the mass-tie problem in a real backtest (a fixed absolute ceiling is regime-dependent: too easy to clear in a strong bull market, too hard in a weak one). sector_map_path reuses rs_rank's own universe source. The pass/fail gate itself (min_adx/buffer_pct) is unaffected by any of this - only the ranking score.",
+   "enabled": true,
+   "weekly_rule": "W-FRI",
+   "sector_map_path": "config/sector_map.json",
+   "mode": "rank",
+   "min_score": 1,
+   "adx": {
+    "enabled": true,
+    "period": 14,
+    "min_adx": 20
+   },
+   "sma_trend": {
+    "enabled": true,
+    "period": 50,
+    "buffer_pct": 0.0
+   }
+  }
+ },
+ "risk": {
+  "capital": {
+   "base_capital": 1000000,
+   "mode": "equity",
+   "allocation_pct": {
+    "weekly_rsi_sma20": 100,
+    "breakout_trend": 100,
+    "pullback_ma": 100,
+    "sr_reversal": 100,
+    "inside_bar_breakout": 100,
+    "new_high_momentum": 100,
+    "oversold_snapback": 100,
+    "sr_bounce_breakout": 100,
+    "sr_cip_retest": 100
+   }
+  },
+  "per_trade": {
+   "risk_pct_of_base": 0.8,
+   "max_position_pct_of_base": 20.0,
+   "min_notional": 15000,
+   "min_stop_distance_pct": 3.0,
+   "cash_buffer_pct": 1.0
+  },
+  "portfolio": {
+   "max_positions": 20,
+   "max_total_open_risk_pct_of_base": 8.0,
+   "max_gross_exposure_pct": null,
+   "regime_gross_exposure": {
+    "_note": "Trend-aware gross-exposure cap. When enabled it overrides max_gross_exposure_pct: bull_pct while the market-trend signal is bullish, bear_pct otherwise, read as of the session before each fill. signal 'breadth' = % of the strategies' universe closing above its own SMA (smoothed, with hysteresis: bullish from bull_on_pct, not bullish below bull_off_pct); 'index' = benchmark weekly close vs weekly SMA (same test as market_regime). Applies at buy time only - never sells to get under a lower cap. Visualize with scripts/trend_signals.py before enabling.",
+    "enabled": true,
+    "signal": "breadth",
+    "bull_pct": 100,
+    "bear_pct": 80,
+    "breadth": {
+     "sma_period": 50,
+     "smooth_days": 5,
+     "bull_on_pct": 55,
+     "bull_off_pct": 45,
+     "min_symbols": 50
+    },
+    "index": {
+     "benchmark_symbol": "NIFTY500",
+     "timeframe_rule": "W-FRI",
+     "sma_period": 20,
+     "buffer_pct": 0.0,
+     "min_bars": 30
+    }
+   },
+   "cash_sleeve": {
+    "_note": "Idle-cash sleeve (trader/portfolio/sleeve.py). Cash the stock book is not using earns: liquid = interest at yield_pct_by_year (approximate net liquid-ETF/overnight returns; LIQUIDBEES pays its return as dividend units, so it is modelled as a yield, not from bars), and optionally gold = GOLDBEES from a close above SMA(sma_period) + sma_buffer_pct until a close below SMA - sma_buffer_pct (hysteresis), no STT (stt_exempt), capped at max_pct_of_equity, the rest staying in liquid. Stock buys always come first: gold units count as cash at each open and only the net change is traded; changes smaller than rebalance_band_pct of equity are skipped. reserve_pct of equity stays in plain cash. Gold needs GOLDBEES bars: python scripts/fetch_history.py --symbols GOLDBEES. Sleeve activity is not in the trade log (per-strategy stats unchanged) - see the equity curve, the sleeve_value column and journal SLEEVE_* events.",
+    "enabled": false,
+    "reserve_pct": 2.0,
+    "liquid": {
+     "enabled": true,
+     "default_yield_pct": 5.0,
+     "yield_pct_by_year": {
+      "2020": 3.0,
+      "2021": 3.0,
+      "2022": 4.3,
+      "2023": 6.0,
+      "2024": 6.0,
+      "2025": 5.3,
+      "2026": 4.8
+     }
+    },
+    "gold": {
+     "enabled": false,
+     "symbol": "GOLDBEES",
+     "sma_period": 100,
+     "sma_buffer_pct": 1.0,
+     "max_pct_of_equity": 30.0,
+     "rebalance_band_pct": 2.0,
+     "stt_exempt": true
+    }
+   }
+  },
+  "pyramiding": {
+   "max_adds": 3,
+   "max_position_risk_pct_of_base": 0.8
+  }
+ },
+ "fees": {
+  "_note": "Delivery-equity charges, approximate. VERIFY every value against the current Upstox / NSE / SEBI schedule before trusting paper P&L.",
+  "brokerage_flat": 20.0,
+  "brokerage_pct_cap": 2.5,
+  "stt_pct": 0.1,
+  "exchange_txn_pct": 0.00297,
+  "sebi_pct": 0.0001,
+  "stamp_duty_pct_buy": 0.015,
+  "gst_pct": 18.0,
+  "dp_charge_sell": 15.34
+ },
+ "execution": {
+  "slippage_bps": 10,
+  "stale_order_policy": "drop",
+  "stop_orders": "close"
+ },
+ "ranking": {
+  "_note": "unscored_score: ranking score for a candidate whose strategy excludes every scoring filter. 0.0 = original behaviour (ranks below all scored candidates - such a strategy is starved when others compete); 0.5 = neutral mid-scale.",
+  "unscored_score": 0.0
+ }
+}

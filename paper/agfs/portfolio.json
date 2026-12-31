@@ -1,0 +1,83 @@
+{
+  "cash": 787460.64,
+  "trades": [
+    {
+      "date": "2026-12-31",
+      "symbol": "HONASA",
+      "strategy": "agfs",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 138,
+      "price": 580.28,
+      "fees": 118.59,
+      "stop": 522.6,
+      "reason": "monthly RSI 73.5, weekly RSI 67.7, daily RSI support at 60 (low 59.9, now 62.3); up_close+green; stop 522.60 (swing low); swing high 584.20 only 1:0.1 - target 1 = 2R (~693.90, reset at the fill); buy-stop at 579.70 for the next session; buy-stop 579.70 triggered 2026-12-31 (filled at the trigger 579.70)"
+    },
+    {
+      "date": "2026-12-31",
+      "symbol": "JYOTICNC",
+      "strategy": "agfs",
+      "side": "BUY",
+      "action": "ENTRY",
+      "qty": 108,
+      "price": 1223.72,
+      "fees": 180.37,
+      "stop": 1149.7,
+      "reason": "monthly RSI 60.6, weekly RSI 68.3, daily RSI support at 60 (low 59.3, now 62.5); up_close+green; stop 1149.70 (swing low); swing high 1222.90 only 1:0.0 - target 1 = 2R (~1368.10, reset at the fill); buy-stop at 1222.50 for the next session; buy-stop 1222.50 triggered 2026-12-31 (filled at the trigger 1222.50)"
+    }
+  ],
+  "positions": {
+    "HONASA": {
+      "symbol": "HONASA",
+      "strategy": "agfs",
+      "lots": [
+        {
+          "qty": 138,
+          "price": 580.28,
+          "date": "2026-12-31"
+        }
+      ],
+      "stop": 522.6,
+      "last_price": 582.0,
+      "fees_paid": 118.59,
+      "adds": 0,
+      "opened": "2026-12-31",
+      "meta": {
+        "initial_stop": 522.6,
+        "phase": "target",
+        "alert_high": 579.7,
+        "alert_low": 558.0,
+        "target": 693.9000000000001,
+        "target_kind": "rr",
+        "rsi_target": null,
+        "entry_px": 579.7
+      }
+    },
+    "JYOTICNC": {
+      "symbol": "JYOTICNC",
+      "strategy": "agfs",
+      "lots": [
+        {
+          "qty": 108,
+          "price": 1223.72,
+          "date": "2026-12-31"
+        }
+      ],
+      "stop": 1149.7,
+      "last_price": 1229.8,
+      "fees_paid": 180.37,
+      "adds": 0,
+      "opened": "2026-12-31",
+      "meta": {
+        "initial_stop": 1149.7,
+        "phase": "target",
+        "alert_high": 1222.5,
+        "alert_low": 1181.1,
+        "target": 1368.1,
+        "target_kind": "rr",
+        "rsi_target": null,
+        "entry_px": 1222.5
+      }
+    }
+  }
+}

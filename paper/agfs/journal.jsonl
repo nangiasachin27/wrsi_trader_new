@@ -1,0 +1,3 @@
+{"date": "2026-12-31", "event": "SHORTLIST", "n_candidates": 2, "n_slots": 20, "candidates": [{"rank": 1, "symbol": "HONASA", "strategy": "agfs", "score": 1.972, "taken": true}, {"rank": 2, "symbol": "JYOTICNC", "strategy": "agfs", "score": 1.866, "taken": true}]}
+{"date": "2026-12-30", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 36.9% above SMA50 (smoothed 42.2%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2026-12-31", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 40.9% above SMA50 (smoothed 41.0%, bull >= 55, off < 45) -> NOT BULL"}
