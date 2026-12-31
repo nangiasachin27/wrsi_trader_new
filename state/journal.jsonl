@@ -779,3 +779,16 @@
 {"date": "2026-12-30", "symbol": "ECLERX", "event": "ENTRY_SKIPPED", "strategy": "breakout_trend", "why": "no free slot: ranked #48 of 48 (score 0.328, wRSI 0.0); 12 slot(s) went to: CIPLA[pullback_ma](score 1, wRSI 0.0), TORNTPHARM[pullback_ma](score 1, wRSI 0.0), GLENMARK[new_high_momentum](score 0.996, wRSI 0.0), DIVISLAB[new_high_momentum](score 0.992, wRSI 0.0), GROWW[new_high_momentum](score 0.986, wRSI 0.0), CRAFTSMAN[new_high_momentum](score 0.984, wRSI 0.0), MOTILALOFS[new_high_momentum](score 0.972, wRSI 0.0), ETERNAL[new_high_momentum](score 0.966, wRSI 0.0), SANSERA[new_high_momentum](score 0.95, wRSI 0.0), ANANDRATHI[pullback_ma](score 0.95, wRSI 0.0), POONAWALLA[pullback_ma](score 0.95, wRSI 0.0), AETHER[new_high_momentum](score 0.948, wRSI 0.0)"}
 {"date": "2026-12-30", "event": "DATA_HEALTH", "symbols": 502, "fresh": 501, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-30", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 37.1% above SMA50 (smoothed 42.2%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2026-12-30", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 37.1% above SMA50 (smoothed 42.2%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2026-12-31", "symbol": "CIPLA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "TORNTPHARM", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "GLENMARK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "DIVISLAB", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "GROWW", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "CRAFTSMAN", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "MOTILALOFS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "ETERNAL", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "SANSERA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "ANANDRATHI", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "POONAWALLA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}
+{"date": "2026-12-31", "symbol": "AETHER", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.3%)"}

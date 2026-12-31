@@ -1,5 +1,5 @@
 {
-  "cash": 1256.43,
+  "cash": 66451.21,
   "trades": [
     {
       "date": "2026-11-16",
@@ -270,6 +270,21 @@
       "fees": 105.38,
       "stop": 814.4,
       "reason": "pullback to SMA20 840.71 rejected by hammer, close 855.30 back above it, trend SMA50 intact"
+    },
+    {
+      "date": "2026-12-31",
+      "symbol": "GRANULES",
+      "strategy": "pullback_ma",
+      "side": "SELL",
+      "qty": 81,
+      "price": 806.19,
+      "fees": 106.61,
+      "avg_cost": 851.15,
+      "pnl": -3853.75,
+      "adds": 0,
+      "reason": "close 802.45 <= SMA50 827.48 (market structure change)",
+      "entry_date": "2026-12-23",
+      "holding_days": 8
     }
   ],
   "positions": {
@@ -423,25 +438,6 @@
       "opened": "2026-12-23",
       "meta": {
         "initial_stop": 991.8017158735512
-      }
-    },
-    "GRANULES": {
-      "symbol": "GRANULES",
-      "strategy": "pullback_ma",
-      "lots": [
-        {
-          "qty": 81,
-          "price": 851.15,
-          "date": "2026-12-23"
-        }
-      ],
-      "stop": 827.479,
-      "last_price": 802.45,
-      "fees_paid": 105.38,
-      "adds": 0,
-      "opened": "2026-12-23",
-      "meta": {
-        "initial_stop": 814.4029260072471
       }
     }
   }
