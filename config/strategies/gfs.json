@@ -63,6 +63,15 @@
     "big_body_pct": 60.0,
     "big_body_atr": 1.0,
     "sma_period": 9,
+    "_candle_trail": "2026-12-30 (user), off: early trailing stop on big green candles. Rise = close vs previous close, in %. start: entry (from the entry day) or target1. big_stop / very_big_stop: low or mid ((high + low) / 2) of that candle. null = that level off. Values are being tested with scripts/candle_trail_grid.py.",
+    "candle_trail": {
+      "enabled": false,
+      "start": "entry",
+      "big_pct": 1.5,
+      "big_stop": "low",
+      "very_big_pct": 3.0,
+      "very_big_stop": "mid"
+    },
     "_sma_switch": "2026-12-17 (user, option D): exit on a red candle touching SMA sma_period (9) until the high since entry reaches sma_switch_r x initial risk (3R), then SMA sma_period_after (20). sma_switch_r 0 = always SMA9.",
     "sma_switch_r": 3.0,
     "sma_period_after": 20,

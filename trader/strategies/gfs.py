@@ -56,6 +56,10 @@ SMA length (2026-12-17, user, option D): SMA exit.sma_period (9) until the trade
 entry has reached entry + exit.sma_switch_r x initial risk (3R; 0 = never switch), then SMA
 exit.sma_period_after (20) for the rest of the trade. Initial risk = entry price - the stop the trade
 was sized against. The switch is sticky (meta "sma_switch").
+exit.candle_trail (2026-12-30, user; off by default): the stop also moves up on big green candles, from
+the entry day ("start": "entry") or only in phase 2 ("target1"). A candle up more than big_pct on the
+day moves it to big_stop, one up more than very_big_pct to very_big_stop ("low" of the candle, or "mid"
+= (high + low) / 2); null switches a level off. The stop never goes down.
 Both phases: exit at the next open after a close below the stop (close-based, like every
 next-open strategy in this system).
 
@@ -383,7 +387,41 @@ class _GFSBase(Strategy):
             return long_
         return short
 
+    def _candle_trail(self, ctx: SymbolContext, pos: Position) -> float | None:
+        """exit.candle_trail: the highest stop given by the big green candles since the entry day, or None.
+        A candle's rise is its close against the previous close; it must also close above its own open."""
+        t = self.cfg["exit"].get("candle_trail") or {}
+        if not t.get("enabled") or not pos.opened:
+            return None
+        if t.get("start", "entry") == "target1" and pos.meta.get("phase") != "trail":
+            return None
+        big, very = t.get("big_pct"), t.get("very_big_pct")
+        d = ctx.daily
+        i = int(d.index.searchsorted(pd.Timestamp(pos.opened)))
+        if i < 1 or i >= len(d) or (big is None and very is None):
+            return None
+        w = d.iloc[i - 1:]
+        c, o = w["close"].to_numpy(dtype=float), w["open"].to_numpy(dtype=float)[1:]
+        hi, lo = w["high"].to_numpy(dtype=float)[1:], w["low"].to_numpy(dtype=float)[1:]
+        rise, green = (c[1:] / c[:-1] - 1) * 100, c[1:] > o
+        level = {"low": lo, "mid": (hi + lo) / 2}
+        out = np.full(len(o), -np.inf)
+        if big is not None:
+            m = green & (rise > float(big))
+            out[m] = level[t.get("big_stop", "low")][m]
+        if very is not None:
+            m = green & (rise > float(very))
+            out[m] = level[t.get("very_big_stop", "mid")][m]
+        return float(out.max()) if np.isfinite(out.max()) else None
+
     def stop_level(self, ctx: SymbolContext, pos: Position) -> float | None:
+        s, c = self._base_stop(ctx, pos), self._candle_trail(ctx, pos)
+        if c is None or (s is not None and s >= c):
+            return s
+        pos.stop = c
+        return c
+
+    def _base_stop(self, ctx: SymbolContext, pos: Position) -> float | None:
         if "initial_stop" not in pos.meta and pos.stop is not None:
             pos.meta["initial_stop"] = float(pos.stop)    # engine sets it; the tracker may not
         be = pos.meta.get("breakeven")
@@ -535,7 +573,16 @@ class _GFSBase(Strategy):
             t1 += f" (at a new high: a {ck:g}R checkpoint - bullish candle -> trail, else stop to entry)"
         return (f"target 1: {t1} - {self._t1_text()}; then trail to the low "
                 f"of the last big green candle and exit when a red candle touches {self._sma_text()}; "
-                f"a close below the stop exits")
+                f"a close below the stop exits{self._candle_text()}")
+
+    def _candle_text(self) -> str:
+        t = self.cfg["exit"].get("candle_trail") or {}
+        if not t.get("enabled"):
+            return ""
+        parts = [f"up > {t[k]:g}% -> {t.get(w, d)} of the candle" for k, w, d in
+                 (("big_pct", "big_stop", "low"), ("very_big_pct", "very_big_stop", "mid")) if t.get(k) is not None]
+        when = "after target 1" if t.get("start", "entry") == "target1" else "from the entry day"
+        return f"; stop also moves up on big green candles {when}: " + ", ".join(parts)
 
     def min_entry_price(self, sig: Signal) -> float | None:
         ah = sig.meta.get("alert_high")
@@ -549,7 +596,7 @@ class _GFSBase(Strategy):
             return self._classic_text(), None
         rsi_t = f"daily RSI >= {x['rsi_target']:g} or " if x.get("rsi_target") is not None else ""
         rest = (f"then trail to the low of the last big green candle and exit when a red candle touches "
-                f"{self._sma_text()}; a close below the stop exits")
+                f"{self._sma_text()}; a close below the stop exits{self._candle_text()}")
         t, cp = sig.meta.get("target"), sig.meta.get("checkpoint")
         if sig.meta.get("ath") and cp:
             r = float(self.cfg["entry"].get("min_rr") or 0)
