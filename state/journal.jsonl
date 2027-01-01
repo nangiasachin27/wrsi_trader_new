@@ -876,3 +876,16 @@
 {"date": "2026-12-31", "symbol": "CROMPTON", "event": "ENTRY_SKIPPED", "strategy": "pullback_ma", "why": "no free slot: ranked #91 of 91 (score 0.15, wRSI 0.0); 12 slot(s) went to: ALKEM[pullback_ma](score 1, wRSI 0.0), APOLLOHOSP[pullback_ma](score 1, wRSI 0.0), MAXHEALTH[pullback_ma](score 1, wRSI 0.0), PPLPHARMA[pullback_ma](score 1, wRSI 0.0), ACUTAAS[sr_reversal](score 0.966772, wRSI 0.0), HONASA[sr_reversal](score 0.954797, wRSI 0.0), AAVAS[pullback_ma](score 0.95, wRSI 0.0), ANANDRATHI[pullback_ma](score 0.95, wRSI 0.0), BAJAJHLDNG[pullback_ma](score 0.95, wRSI 0.0), KOTAKBANK[pullback_ma](score 0.95, wRSI 0.0), STARHEALTH[pullback_ma](score 0.95, wRSI 0.0), TATACAP[pullback_ma](score 0.95, wRSI 0.0)"}
 {"date": "2026-12-31", "event": "DATA_HEALTH", "symbols": 502, "fresh": 501, "fresh_pct": 99.8, "stale_held": []}
 {"date": "2026-12-31", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 40.9% above SMA50 (smoothed 41.0%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2026-12-31", "event": "GROSS_REGIME", "signal": "breadth", "bullish": false, "max_gross_exposure_pct": 80.0, "reason": "breadth 40.9% above SMA50 (smoothed 41.0%, bull >= 55, off < 45) -> NOT BULL"}
+{"date": "2027-01-01", "symbol": "ALKEM", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "APOLLOHOSP", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "MAXHEALTH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "PPLPHARMA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "ACUTAAS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "HONASA", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "AAVAS", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "ANANDRATHI", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "BAJAJHLDNG", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "KOTAKBANK", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "STARHEALTH", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
+{"date": "2027-01-01", "symbol": "TATACAP", "event": "ENTRY_SKIPPED", "why": "gross exposure cap 80% of equity (invested 93.4%)"}
